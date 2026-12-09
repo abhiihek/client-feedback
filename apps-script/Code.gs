@@ -444,7 +444,13 @@ function sendSample_(s, to) {
   };
   const row = Object.assign({}, base, { 'Site code': 'TEST-1', Unit: 'Test site 1', 'Link id': newId_('L') });
   append_(units, row);
-  mail_(s, requestEmail_(s, [row], false, true), true);
+  mail_(s, requestEmail_(s, [row], false, false), true);
+}
+
+// A sample shows its reader exactly what a client sees: no [TEST] in the subject and no test note on the page.
+// Its answers and cases are still saved as test data, and the team's own alerts still say [TEST].
+function showsTest_(row) {
+  return row['Test'] === true && String(row['Round']) !== SAMPLE_ROUND;
 }
 
 function menuStartRound() {
@@ -677,7 +683,7 @@ function askClientsToConfirm_(s) {
       setCells_(cases, c._row, { 'Asked client': 'No email on file' });
       return;
     }
-    if (mail_(s, confirmEmail_(s, c, test), test)) {
+    if (mail_(s, confirmEmail_(s, c, showsTest_(c)), test)) {
       setCells_(cases, c._row, { 'Asked client': new Date(), 'Client says fixed': '' });
       log_(c['Case'], 'System', 'Asked the client to confirm the fix', 'Email to ' + c['Client email']);
     }
@@ -837,11 +843,10 @@ function load_(p) {
   const s = settings_();
   const mine = table_(TAB.units).rows.filter(function (r) { return r['Link id'] === t; });
   if (!mine.length) return fail_('link');
-  const test = mine[0]['Test'] === true;
   const sample = mine[0]['Round'] === SAMPLE_ROUND;
   return ok_({
     closed: !sample && isClosed_(s, mine[0]['Round']),
-    test: test,
+    test: showsTest_(mine[0]),
     units: mine.map(function (r) {
       return { code: String(r['Site code']), name: String(r['Unit']), rating: String(r['Rating'] || '') };
     }),

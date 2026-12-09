@@ -75,13 +75,13 @@ test('test emails work end to end and never reach a client', () => {
   env.run('menuSendTest');
   assert.equal(env.outbox.length, 1, 'one sample email');
   assert.equal(env.outbox[0].to, OWNER);
-  assert.equal(env.outbox[0].subject, '[TEST] How is our security service at Test site 1?');
+  assert.equal(env.outbox[0].subject, 'How is our security service at Test site 1?', 'a sample looks like a client email');
   assert.match(env.outbox[0].htmlBody, /&amp;r=4/);
 
   const t = tokenIn(env.outbox[0]);
   const loaded = env.post({ action: 'load', t });
   assert.equal(loaded.ok, true);
-  assert.equal(loaded.test, true);
+  assert.equal(loaded.test, false, 'no test note on the page for a sample');
   assert.equal(loaded.closed, false);
   assert.deepEqual(loaded.units.map((u) => u.name), ['Test site 1']);
 
@@ -254,7 +254,7 @@ test('the sample email also goes once to the people in Sample email also to, eac
   env.run('tick');
   const ask = env.outbox[env.outbox.length - 1];
   assert.equal(ask.to, 'maam@example.com');
-  assert.match(ask.subject, /^\[TEST\] Is it fixed\?/);
+  assert.match(ask.subject, /^Is it fixed\?/);
   assert.doesNotMatch(ask.htmlBody, /Unsubscribe/, 'no Unsubscribe on an email about their own issue');
 
   env.run('menuSendTest');
@@ -277,7 +277,7 @@ test('a fixed case asks the client, reopens on no and closes on yes', () => {
   const before = env.outbox.length;
   env.run('tick');
   const ask = env.outbox[before];
-  assert.match(ask.subject, /^\[TEST\] Is it fixed\? Your feedback on Test site 1$/);
+  assert.match(ask.subject, /^Is it fixed\? Your feedback on Test site 1$/);
   const cid = confirmIn(ask);
   assert.ok(env.rows('Cases')[0]['Asked client'] instanceof Date);
   env.run('tick');
