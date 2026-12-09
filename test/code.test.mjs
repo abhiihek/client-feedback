@@ -149,10 +149,11 @@ test('client emails carry the logo inside the email, not as a web image', () => 
     assert.equal(single.inlineImages['face' + r].getContentType(), 'image/png');
   }
   assert.match(single.htmlBody, /<p style="margin:0 0 14px">Dear Abhi,<\/p>/, 'the sample greets by the address');
+  assert.equal(single.name, 'Stalwart Group', 'a short sender name that Gmail shows in full');
   assert.match(single.htmlBody, />How are we doing at Test site 1\?</);
   assert.match(single.htmlBody, /our team will call you within 48 hours to discuss the next steps\./);
   assert.doesNotMatch(single.htmlBody + single.body, /put it right|fix it\./);
-  assert.match(single.htmlBody, /^<div style="display:none[^>]*>Thank you for your continued trust in Stalwart\. One tap tells us how we are doing\./);
+  assert.match(single.htmlBody, /^<div style="display:none[^>]*>Thank you for your continued trust in Stalwart\. It takes less than a minute to share your feedback\./);
   assert.match(single.htmlBody, /[?]t=L[0-9a-f]{32}&amp;stop=1" style="color:#6b7280">Unsubscribe<\/a>/);
   assert.match(single.body, /\nUnsubscribe: https:\/\/client-feedback\.example\.workers\.dev\/\?t=L[0-9a-f]{32}&stop=1$/);
   assert.doesNotMatch(single.htmlBody + single.body, /reply with/i);
@@ -527,6 +528,8 @@ test('the greeting uses a name only when it matches the email address', () => {
   assert.equal(g('=HYPERLINK("http://bad.example","x")', 'jagadish@divyasree.example'), '');
   assert.equal(env.run('sampleName_', 'abhishek.hg@stalwartgroup.example'), 'Abhishek');
   assert.equal(env.run('sampleName_', 'hr@stalwartgroup.example'), 'Test client');
+  assert.equal(env.run('sampleName_', 'abhishekhg19@gmail.example'), 'Test client', 'a handle with digits is not a name');
+  assert.equal(env.run('sampleName_', 'priya_k@stalwartgroup.example'), 'Priya');
 });
 
 test('pasting over several case cells is logged without errors', () => {

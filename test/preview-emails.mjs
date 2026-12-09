@@ -31,7 +31,7 @@ for (const m of mails) {
     const p = await b.newPage({ viewport: { width: w, height: 900 }, deviceScaleFactor: 2 });
     await p.setContent(`<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0;background:#fff;font-family:Arial,sans-serif">
       <div style="padding:16px ${w > 600 ? 40 : 16}px 10px;border-bottom:1px solid #e0e0e0"><div style="font-size:${w > 600 ? 22 : 18}px;color:#1f1f1f">${m.subject}</div>
-      <div style="font-size:14px;color:#555;margin-top:6px"><b>Stalwart Client Feedback</b> &lt;your work Gmail&gt; to me</div></div>
+      <div style="font-size:14px;color:#555;margin-top:6px"><b>Stalwart Group</b> &lt;your work Gmail&gt; to me</div></div>
       <div style="padding:4px ${w > 600 ? 40 : 0}px 24px;max-width:900px">${html}</div></body>`);
     await p.screenshot({ path: `${out}/${name}-${tag}.png`, fullPage: true });
     await p.close();

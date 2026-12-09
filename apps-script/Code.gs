@@ -94,7 +94,7 @@ const CLIENT_LIST_TAB = 'Pilot list';
 const SETTINGS = [
   ['Form link', '', 'Address of the feedback page on Cloudflare, for example https://client-feedback.yourname.workers.dev. Every email links here.'],
   ['Client list file', '1dqs2cWfjPGRXt_ARdW-V_LyhHfJ1qNu1S3pWOXpT5t4', 'The Google Sheet with the Pilot list tab (file id or link). Units are read from it when a round starts.'],
-  ['Sender name', 'Stalwart Client Feedback', 'Name clients see on the email. The address is your own.'],
+  ['Sender name', 'Stalwart Group', 'Name clients see on the email. Keep it short, so Gmail shows it in full. The address is your own.'],
   ['Signed by', '', 'Name and designation at the end of client emails, comma separated, for example: Abhishek H G, Manager - Client Services. Blank means Client Care Team.'],
   ['Reply-to email', '', 'Where client replies go. Blank means your own address.'],
   ['Case owner emails', '', 'Who gets new case alerts, comma separated. Blank means you. The first one is the default case owner.'],
@@ -1298,7 +1298,7 @@ function mail_(s, msg, isTest) {
     subject: msg.subject,
     htmlBody: msg.html,
     body: msg.text,
-    name: str_(s['Sender name']) || 'Stalwart Client Feedback',
+    name: str_(s['Sender name']) || 'Stalwart Group',
   };
   const replyTo = msg.replyTo || str_(s['Reply-to email']);
   if (replyTo) opts.replyTo = replyTo;
@@ -1368,7 +1368,8 @@ function requestEmail_(s, rows, reminder, isTest) {
   const urgent = 'For an urgent security issue, please ' + (urgentPhone ? 'call ' + esc_(urgentPhone) + ' or ' : '') +
     '<a href="' + esc_(link + '&urgent=1') + '" style="color:#1c2e51">report it here</a>.';
   const html = emailFrame_(s, {
-    preheader: reminder ? 'A gentle reminder: one tap tells us how we are doing.' : thanks + ' One tap tells us how we are doing.',
+    preheader: reminder ? 'A gentle reminder: it takes less than a minute to share your feedback.' :
+      thanks + ' It takes less than a minute to share your feedback.',
     title: 'How are we doing at ' + (single ? esc_(units[0]) : 'your sites') + '?',
     sub: 'It takes less than a minute.',
     stopLink: link + '&stop=1',
@@ -1396,7 +1397,7 @@ function confirmEmail_(s, c, isTest) {
   const ask = '. Our team has acted on it. Could you please confirm whether it is fixed now?';
   const dear = 'Dear ' + (greetingName_([c]) || 'Sir/Madam') + ',';
   const html = emailFrame_(s, {
-    preheader: 'Our team has acted on the issue you reported. One tap tells us if it is fixed.',
+    preheader: 'Our team has acted on the issue you reported. Please confirm whether it is fixed.',
     title: 'Is the issue at ' + esc_(c['Unit']) + ' fixed?',
     sub: 'One tap tells us.',
     body: '<p style="margin:0 0 14px">' + esc_(dear) + '</p>' +
@@ -1483,10 +1484,12 @@ function greetingName_(rows) {
 }
 
 // The sample greets its reader by the first part of their address (abhishek.hg@ gives "Dear Abhishek,"), the way a
-// client whose listed name matches their address is greeted.
+// client whose listed name matches their address is greeted. A handle with digits (abhishekhg19@) is not a name,
+// so that reader gets "Dear Sir/Madam,".
 function sampleName_(email) {
-  const first = str_(email).toLowerCase().split('@')[0].split(/[^a-z]+/).filter(Boolean)[0] || '';
-  return first.length >= 4 && NOT_NAMES.indexOf(first) < 0 ? first.charAt(0).toUpperCase() + first.slice(1) : 'Test client';
+  const first = str_(email).toLowerCase().split('@')[0].split(/[._+-]+/).filter(Boolean)[0] || '';
+  const ok = /^[a-z]{4,}$/.test(first) && NOT_NAMES.indexOf(first) < 0;
+  return ok ? first.charAt(0).toUpperCase() + first.slice(1) : 'Test client';
 }
 
 // The sign-off: the person in Settings > Signed by (name, then designation, comma separated), the company, the office phone.

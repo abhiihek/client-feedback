@@ -93,7 +93,7 @@ try {
       <div style="padding:6px 16px 20px" id="body"></div></body>`);
     await p.evaluate(({ subject, to, html }) => {
       document.querySelector('div div').textContent = subject;
-      document.querySelector('.from').textContent = 'From: Stalwart Client Feedback <your work Gmail>';
+      document.querySelector('.from').textContent = 'From: Stalwart Group <your work Gmail>';
       document.querySelector('.to').textContent = 'To: ' + to;
       document.getElementById('body').innerHTML = html;
     }, {
