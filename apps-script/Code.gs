@@ -134,8 +134,17 @@ function onOpen() {
     .addToUi();
 }
 
+/**
+ * Google's permission screen lets people untick items. If any permission is missing, this stops the run
+ * and Google shows the permission screen again, so the person can tick Select all.
+ */
+function needAllScopes_() {
+  if (typeof ScriptApp.requireAllScopes === 'function') ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+}
+
 /** Creates any missing tabs, settings, formulas and the 10-minute trigger. Safe to run again. */
 function setup() {
+  needAllScopes_();
   const ss = book_();
   PropertiesService.getScriptProperties().setProperty('BOOK_ID', ss.getId());
   ss.setSpreadsheetTimeZone(TZ);
@@ -397,6 +406,7 @@ function colLetter_(n) {
 // ---------------------------------------------------------------------------
 
 function menuSendTest() {
+  needAllScopes_();
   const s = settings_();
   if (!formBase_(s)) {
     notify_('Add the page address in Settings > Form link first.');
@@ -424,6 +434,7 @@ function menuSendTest() {
 }
 
 function menuStartRound() {
+  needAllScopes_();
   const ui = SpreadsheetApp.getUi();
   const s = settings_();
   const test = isTestMode_(s);
@@ -493,6 +504,7 @@ function menuStartRound() {
 }
 
 function menuPause() {
+  needAllScopes_();
   const s = settings_();
   if (s['Round status'] !== ROUND.sending) return notify_('No round is sending right now.');
   setSetting_('Round status', ROUND.paused);
@@ -500,6 +512,7 @@ function menuPause() {
 }
 
 function menuResume() {
+  needAllScopes_();
   const s = settings_();
   if (s['Round status'] !== ROUND.paused) return notify_('Sending is not paused.');
   setSetting_('Round status', ROUND.sending);
@@ -507,6 +520,7 @@ function menuResume() {
 }
 
 function menuCloseRound() {
+  needAllScopes_();
   const s = settings_();
   if (s['Round status'] !== ROUND.sending && s['Round status'] !== ROUND.paused) return notify_('No round is running.');
   const ui = SpreadsheetApp.getUi();
@@ -1366,14 +1380,20 @@ function casesUrl_() {
 
 function book_() {
   if (BOOK_) return BOOK_;
+  let why = '';
   try {
     BOOK_ = SpreadsheetApp.getActiveSpreadsheet();
   } catch (err) {
     BOOK_ = null;
+    why = String((err && err.message) || err);
   }
   if (!BOOK_) {
     const id = PropertiesService.getScriptProperties().getProperty('BOOK_ID');
     if (id) BOOK_ = SpreadsheetApp.openById(id);
+  }
+  if (!BOOK_ && why) {
+    throw new Error('The script could not open this sheet. Google said: ' + why +
+      ' Fix: click Client feedback > Set up or repair, and when Google asks for permission, tick Select all, then Continue.');
   }
   if (!BOOK_) throw new Error('Run setup() from the spreadsheet first.');
   return BOOK_;

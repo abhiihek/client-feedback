@@ -33,8 +33,10 @@ FOs never see ratings: answers live only in the private sheet, which you do not 
 4. Click **+** next to Files > **HTML**, name it `Dashboard` (Apps Script adds `.html`), delete what is in it,
    and paste the whole of [`apps-script/Dashboard.html`](apps-script/Dashboard.html).
 5. Click **Save** (the disk icon).
-6. In the function list at the top, pick **setup** and click **Run**. Google asks for permission:
-   **Review permissions**, pick your work account, **Allow**. Setup builds all the tabs and the 10-minute timer.
+6. In the function list at the top, pick **setup** and click **Run** (or, in the sheet, **Client feedback >
+   Set up or repair**). Google asks for permission: **Review permissions**, pick your work account, tick
+   **Select all**, then **Continue**. Setup builds all the tabs and the 10-minute timer. If you left a box
+   unticked, the script stops and Google asks again; tick **Select all** and run it once more.
 
 ### 2. Two web app links (Google)
 

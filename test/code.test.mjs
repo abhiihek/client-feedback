@@ -56,6 +56,20 @@ test('setup builds the tabs, settings, dashboard and one trigger, and can run tw
   assert.equal(env.errors.length, 0, env.errors.join('\n'));
 });
 
+test('setup and the menu ask Google for every permission, and a refused one shows Google\'s reason', () => {
+  const env = fresh();
+  assert.deepEqual(env.scopeChecks, ['FULL']);
+  env.run('menuPause');
+  assert.deepEqual(env.scopeChecks, ['FULL', 'FULL']);
+
+  const denied = createEnv({ owner: OWNER });
+  const data = denied.addBook('DATA2', 'Client feedback Z1 pilot');
+  data.insertSheet('Sheet1');
+  denied.setActive(data);
+  denied.setActiveError('Specified permissions are not sufficient to call SpreadsheetApp.getActiveSpreadsheet.');
+  assert.throws(() => denied.run('setup'), /Google said: Specified permissions are not sufficient.*tick Select all/);
+});
+
 test('test emails work end to end and never reach a client', () => {
   const env = fresh();
   env.run('menuSendTest');

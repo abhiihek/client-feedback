@@ -205,6 +205,8 @@ export function createEnv({ owner = 'abhi@example.com', ui = true } = {}) {
   const cache = new Map();
   const props = new Map();
   const triggers = [];
+  const scopeChecks = [];
+  let activeError = null;
   const alerts = [];
   const errors = [];
   const uiAnswers = { prompt: 'Dec 2026', alert: 'YES' };
@@ -235,8 +237,8 @@ export function createEnv({ owner = 'abhi@example.com', ui = true } = {}) {
     },
     Date, Math, JSON, Object, Array, String, Number, RegExp, Error, isNaN, parseInt, parseFloat,
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => active,
-      getActive: () => active,
+      getActiveSpreadsheet: () => { if (activeError) throw new Error(activeError); return active; },
+      getActive: () => { if (activeError) throw new Error(activeError); return active; },
       openById: (id) => {
         if (!books.has(id)) throw new Error('No file ' + id);
         return books.get(id);
@@ -280,6 +282,8 @@ export function createEnv({ owner = 'abhi@example.com', ui = true } = {}) {
       }),
     },
     ScriptApp: {
+      AuthMode: { FULL: 'FULL' },
+      requireAllScopes: (mode) => { scopeChecks.push(mode); },
       getProjectTriggers: () => triggers.slice(),
       deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
       newTrigger: (fn) => {
@@ -303,7 +307,9 @@ export function createEnv({ owner = 'abhi@example.com', ui = true } = {}) {
   vm.runInContext(code, ctx, { filename: 'Code.gs' });
 
   const env = {
-    ctx, books, outbox, cache, props, triggers, alerts, errors, uiAnswers,
+    ctx, books, outbox, cache, props, triggers, alerts, errors, uiAnswers, scopeChecks,
+    /** Makes getActiveSpreadsheet() fail, as when Google was not given the Sheets permission. */
+    setActiveError(msg) { activeError = msg; },
     addBook(id, name) { const b = new Book(id, name); books.set(id, b); return b; },
     setActive(book) { active = book; },
     /** Who Session.getActiveUser() reports, as for a signed-in visitor of the dashboard. */
