@@ -11,8 +11,9 @@
     "not_found_handling": "none"
   },
   "vars": {
-    // The Apps Script web app address (Deploy > Manage deployments > the "Anyone" one).
-    "APPS_SCRIPT_URL": ""
+    // The Apps Script web app address (Deploy > Manage deployments > the "Client page" one, access: Anyone).
+    // Written without the /a/macros/<domain>/ part, so Google does not ask for a company sign-in.
+    "APPS_SCRIPT_URL": "https://script.google.com/macros/s/AKfycbyJWH_-fOvLipe9Ee_x4yM-g0-ru70TyrYwlWj4LqDHlhI0UX88R117JqehGY9nCrX59w/exec"
   },
   "observability": { "enabled": true }
 }
