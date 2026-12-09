@@ -4,7 +4,7 @@ import { createEnv, seedClientList } from './gas-mock.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const out = process.argv[2] || '/tmp/email-preview';
-const env = createEnv({ owner: 'abhi@example.com' });
+const env = createEnv({ owner: process.env.PREVIEW_OWNER || 'abhi@example.com' });
 seedClientList(env, 'LIST1');
 const data = env.addBook('DATA1', 'Client feedback Z1 pilot');
 data.insertSheet('Sheet1');
