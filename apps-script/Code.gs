@@ -1378,8 +1378,9 @@ function requestEmail_(s, rows, reminder, isTest) {
   const html = emailFrame_(s, {
     preheader: reminder ? 'A gentle reminder: it takes less than a minute to share your feedback.' :
       thanks + ' It takes less than a minute to share your feedback.',
-    title: 'How are we doing at ' + (single ? esc_(units[0]) : 'your sites') + '?',
-    sub: 'It takes less than a minute.',
+    // The heading most service companies use, with the site named on the line below it.
+    title: 'We value your feedback',
+    sub: 'Security service at ' + (single ? esc_(units[0]) : 'your ' + units.length + ' sites'),
     stopLink: link + '&stop=1',
     body: '<p style="margin:0 0 14px">' + esc_(dear) + '</p>' +
       (reminder ? '<p style="margin:0 0 14px">' + nudge + '</p>' : '') +
