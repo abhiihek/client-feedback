@@ -15,7 +15,7 @@
       answeredBefore: 'You answered before. You can change your answer and send it again.',
       r4: 'Excellent', r3: 'Good', r2: 'Average', r1: 'Poor',
       whatAttention: 'What needs attention?',
-      tickAll: 'Tick all that apply.',
+      tickAll: 'Tap all that apply.',
       tellMore: 'Tell us more (optional)',
       addComment: 'Add a comment (optional)',
       comment: 'Comment (optional)',
@@ -163,6 +163,13 @@
   var AREAS = ['guards', 'vacancies', 'incidents', 'operations', 'training', 'night', 'documentation', 'other'];
   // Simple line icons for the message screens.
   var ICONS = { ok: 'M5 12.5l4.5 4.5L19 7.5', info: 'M12 10.5v6M12 7.25v.01', warn: 'M12 6.5v7M12 17.25v.01' };
+  // Coloured faces on the rating tiles, from Excellent (4) to Poor (1), as in the plan's mock-up.
+  var FACES = {
+    4: { fill: '#6fd49a', mouth: 'M10 18.2h12a6 6 0 0 1-12 0z', open: true },
+    3: { fill: '#d5f0a2', mouth: 'M11 19.5c1.4 1.9 3.1 2.8 5 2.8s3.6-.9 5-2.8' },
+    2: { fill: '#fce39a', mouth: 'M11.5 21h9' },
+    1: { fill: '#f8c4c4', mouth: 'M11 23c1.4-1.9 3.1-2.8 5-2.8s3.6.9 5 2.8' }
+  };
   var SCORE = { Excellent: 4, Good: 3, Average: 2, Poor: 1 };
 
   var app = document.getElementById('app');
@@ -314,6 +321,31 @@
     }
   }
 
+  function face(r) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 32 32');
+    svg.setAttribute('class', 'face');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var f = FACES[r];
+    var ink = '#1f2933';
+    var parts = [
+      ['circle', { cx: 16, cy: 16, r: 14, fill: f.fill, stroke: ink, 'stroke-width': 1.5 }],
+      ['circle', { cx: 11.5, cy: 12.8, r: 1.7, fill: ink }],
+      ['circle', { cx: 20.5, cy: 12.8, r: 1.7, fill: ink }],
+      ['path', f.open ?
+        { d: f.mouth, fill: '#ffffff', stroke: ink, 'stroke-width': 1.5, 'stroke-linejoin': 'round' } :
+        { d: f.mouth, fill: 'none', stroke: ink, 'stroke-width': 1.8, 'stroke-linecap': 'round' }]
+    ];
+    parts.forEach(function (p) {
+      var n = document.createElementNS(ns, p[0]);
+      Object.keys(p[1]).forEach(function (k) { n.setAttribute(k, String(p[1][k])); });
+      svg.appendChild(n);
+    });
+    return svg;
+  }
+
   function icon(kind) {
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
@@ -419,7 +451,7 @@
           type: 'radio', name: name, id: id, value: r, checked: a.rating === r,
           onchange: function () { a.rating = r; S.msg = ''; render(); }
         }),
-        el('label', { for: id, text: t('r' + r) })
+        el('label', { for: id }, [face(r), el('span', { text: t('r' + r) })])
       ]);
     }));
     var kids = [el('fieldset', null, [
@@ -432,12 +464,12 @@
         el('p', { class: 'hint', text: t('tickAll') }),
         el('div', { class: 'areas' }, AREAS.map(function (k) {
           var id = 'area' + idx + '-' + k;
-          return el('label', { class: 'cb', for: id }, [
+          return el('div', { class: 'chip' }, [
             el('input', {
               type: 'checkbox', id: id, checked: Boolean(a.areas[k]),
               onchange: function (e) { if (e.target.checked) a.areas[k] = true; else delete a.areas[k]; }
             }),
-            el('span', { text: t('a_' + k) })
+            el('label', { for: id, text: t('a_' + k) })
           ]);
         })),
         commentField(idx, a, t('tellMore'))
