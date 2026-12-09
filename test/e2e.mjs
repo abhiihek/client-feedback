@@ -137,6 +137,8 @@ try {
   await p.click('#send');
   await p.waitForSelector('.done');
   await shot(p, 'page-3-thanks.png');
+  check(/saved as test data/.test(await p.textContent('.done')), 'a test link shows the test banner');
+  check((await p.textContent('.done .actions')).trim() === 'Edit my feedback', 'the thank-you page offers Edit my feedback');
   const resp = env.rows('Responses');
   check(resp.length === 1 && resp[0].Rating === 'Poor' && resp[0].Areas === 'Guards and supervisors, Night checks', 'the answer is saved with its areas');
   const cases = env.rows('Cases');
@@ -161,6 +163,24 @@ try {
   await p.click('#send');
   await p.waitForSelector('.done');
   check(env.rows('Round units').filter((u) => u.Answered).length === 3, 'all three test sites show as answered');
+  check(/Your feedback has been submitted successfully\./.test(await p.textContent('.done')), 'a good rating gets the plain success line');
+  await shot(p, 'page-5b-thanks.png');
+
+  // A live client link shows no test banner: switch this client's rows to live for one look.
+  {
+    const ru = env.tab('Round units');
+    const h = ru.data[0].map((x) => ru.cell(x));
+    const id = /\?t=(L[0-9a-f]{32})/.exec(multi.htmlBody)[1];
+    const tc = h.indexOf('Test') + 1;
+    const mine = [];
+    for (let r = 2; r <= ru.getLastRow(); r++) if (ru.get(r, h.indexOf('Link id') + 1) === id) mine.push(r);
+    mine.forEach((r) => ru.set(r, tc, false));
+    p = await page();
+    await p.goto(linkOf(multi));
+    await p.waitForSelector('legend');
+    check(mine.length === 2 && !/saved as test data/.test(await p.textContent('body')), 'a live client link shows no test banner');
+    mine.forEach((r) => ru.set(r, tc, true));
+  }
 
   // Urgent report.
   p = await page();

@@ -167,6 +167,7 @@ test('client emails carry the logo inside the email, not as a web image', () => 
     'the listed name (Pradeep) is not the owner of the address');
   assert.ok(!/cid:face/.test(multi.htmlBody) && !multi.inlineImages.face4, 'faces only where there is one site');
   assert.ok(multi.inlineImages.stalwartlogo, 'the logo still goes inline');
+  assert.equal(live.post({ action: 'load', t: tokenIn(multi) }).test, false, 'a live client link carries no test banner');
 
   env.setSetting('Signed by', 'Abhishek H G, Manager - Client Services');
   env.setSetting('Office phone', '080 1234 5678');
