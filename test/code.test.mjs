@@ -131,6 +131,22 @@ test('test emails work end to end and never reach a client', () => {
   assert.equal(env.errors.length, 0, env.errors.join('\n'));
 });
 
+test('client emails carry the logo inside the email, not as a web image', () => {
+  const env = fresh();
+  env.run('menuSendTest');
+  assert.equal(env.outbox.length, 2);
+  for (const mail of env.outbox) {
+    assert.match(mail.htmlBody, /<img src="cid:stalwartlogo"/);
+    assert.doesNotMatch(mail.htmlBody, /logo\.png/);
+    const logo = mail.inlineImages && mail.inlineImages.stalwartlogo;
+    assert.ok(logo, 'logo attached inline');
+    assert.equal(logo.getContentType(), 'image/png');
+    const bytes = Buffer.from(logo.getBytes());
+    assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+    assert.ok(bytes.length > 1000 && bytes.length < 20000);
+  }
+});
+
 test('a fixed case asks the client, reopens on no and closes on yes', () => {
   const env = fresh();
   env.run('menuSendTest');

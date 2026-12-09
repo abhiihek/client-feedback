@@ -96,7 +96,12 @@ try {
       document.querySelector('.from').textContent = 'From: Stalwart Client Feedback <your work Gmail>';
       document.querySelector('.to').textContent = 'To: ' + to;
       document.getElementById('body').innerHTML = html;
-    }, { subject: m.subject, to: m.to, html: m.htmlBody });
+    }, {
+      subject: m.subject, to: m.to,
+      // A mail app shows the inline logo; here it becomes a data address so the picture matches.
+      html: m.htmlBody.replace('cid:stalwartlogo', 'data:image/png;base64,' +
+        Buffer.from(m.inlineImages.stalwartlogo.getBytes()).toString('base64')),
+    });
     await shot(p, name);
   }
 

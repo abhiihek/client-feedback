@@ -256,6 +256,12 @@ export function createEnv({ owner = 'abhi@example.com', ui = true } = {}) {
     },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
+      base64Decode: (b64) => Array.from(Buffer.from(b64, 'base64')),
+      newBlob: (bytes, type, name) => ({
+        bytes, type, name,
+        getContentType() { return type; },
+        getBytes() { return bytes; },
+      }),
       formatDate,
     },
     Session: {
