@@ -13,10 +13,7 @@
   "vars": {
     // The Apps Script web app address (Deploy > Manage deployments > the "Client page" one, access: Anyone).
     // Written without the /a/macros/<domain>/ part, so Google does not ask for a company sign-in.
-    "APPS_SCRIPT_URL": "https://script.google.com/macros/s/AKfycbyJWH_-fOvLipe9Ee_x4yM-g0-ru70TyrYwlWj4LqDHlhI0UX88R117JqehGY9nCrX59w/exec",
-    // The dashboard web app (the "Dashboard" deployment, access: your company).
-    // https://client-feedback.stalwartgroup.workers.dev/dashboard forwards to it.
-    "DASHBOARD_URL": "https://script.google.com/a/macros/stalwartgroup.in/s/AKfycbxGnEQzXOQxJtgNz0afFcJRs27xw_HecUsh4qpKyN503enMoJmTitKX4fLD4UR4TLNnGg/exec"
+    "APPS_SCRIPT_URL": "https://script.google.com/macros/s/AKfycbyJWH_-fOvLipe9Ee_x4yM-g0-ru70TyrYwlWj4LqDHlhI0UX88R117JqehGY9nCrX59w/exec"
   },
   "observability": { "enabled": true }
 }

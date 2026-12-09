@@ -17,7 +17,7 @@ untick Test mode yourself.
 | Piece | Where | What it does |
 |---|---|---|
 | `apps-script/Code.gs` and `apps-script/Dashboard.html` | Apps Script of the private sheet "Client feedback Z1 pilot" | Sends emails and reminders, keeps answers and cases in tabs, alerts and escalates, serves the dashboard |
-| `public/` and `src/worker.js` | Cloudflare Workers, free `workers.dev` address | The feedback page clients open. It passes answers to the script |
+| `public/` and `src/worker.js` | Cloudflare Workers, free `workers.dev` address | The feedback page clients open, and the dashboard at `/dashboard` (email-link sign-in). Both talk to the script |
 | "Z1 pilot client list" sheet | Google Drive, shared with FOs | Units and client emails. FOs fill missing emails there. It never holds ratings |
 
 FOs never see ratings: answers live only in the private sheet, which you do not share with them.
@@ -40,8 +40,8 @@ FOs never see ratings: answers live only in the private sheet, which you do not 
 
 ### 2. Two web app links (Google)
 
-The same script gives two links: one public link that only the Cloudflare page uses, and one private
-dashboard link that asks for your company Google sign-in.
+The script needs one public link that only the Cloudflare page uses. A second, Google-hosted dashboard
+link is optional: the main dashboard is on our own address (see "The dashboard" below).
 
 1. **Deploy > New deployment**, click the gear, pick **Web app**.
    - Description: `Client page`
@@ -49,18 +49,22 @@ dashboard link that asks for your company Google sign-in.
    - Who has access: **Anyone**
    - **Deploy**, then copy the **Web app URL** and send it to Claude. It is not a password, and it
      does nothing without a client's personal link.
-2. **Deploy > New deployment** again, **Web app**.
-   - Description: `Dashboard`
-   - Execute as: **Me**
-   - Who has access: **Anyone within** your company (Stalwart)
-   - **Deploy**, copy the URL and send it to Claude. It goes in `wrangler.jsonc` as `DASHBOARD_URL`, so the
-     short link https://client-feedback.stalwartgroup.workers.dev/dashboard opens it. Bookmark the short link,
-     and paste it in the sheet's **Settings** tab next to **Dashboard link**.
+2. Optional, the older Google-hosted dashboard: **Deploy > New deployment** again, **Web app**,
+   Description `Dashboard`, Execute as **Me**, Who has access **Anyone within** your company.
 3. In **Settings > Dashboard users**, type ma'am's and the third person's company emails, separated by commas.
    You can always open it yourself.
 
-If someone sees "This dashboard is private", their email is not in Dashboard users. If they cannot open
-the link at all, their Google account is not on the company domain.
+### The dashboard
+
+Open https://client-feedback.stalwartgroup.workers.dev/dashboard (it is also in **Settings > Dashboard link**,
+and case alert emails link to it). Type your work email and press **Email me a sign-in link**. Open the
+email on the same device and press **Continue to the dashboard**. You stay signed in there for 30 days.
+
+- Only you and the emails in **Settings > Dashboard users** get a sign-in link. Anyone else sees the same
+  "Check your email" screen and gets nothing.
+- A link works once, for 15 minutes. **Sign out** ends the session at once.
+- The dashboard shows no client phone numbers or email addresses; those stay in the sheet.
+- https://client-feedback.stalwartgroup.workers.dev/dashboard/?demo=1 shows the layout with made-up data.
 
 ### 3. The page (Cloudflare)
 
@@ -99,15 +103,15 @@ Cloudflare deploys the `main` branch. If the code is on another branch, set it u
 - The case owner works only in the **Cases** tab: set Owner, Status, Cause, Action taken and Fix date.
   Every change is logged in **Case log**.
 - FOs add missing client emails in the **Missing emails** tab of the client list. The next round picks them up.
-- The sheet's **Dashboard** tab is a quick summary; the dashboard link has every detail.
+- The sheet's **Dashboard** tab is a quick summary; the dashboard at `/dashboard` has every detail.
 - Clients who tap **Unsubscribe** in an email are listed in the **Unsubscribed** tab and get no more feedback
   emails or reminders. If a client asks by phone or by reply, type their email on a new row there.
 
 ## After a code change
 
 1. Paste the changed file into Apps Script and **Save**.
-2. **Deploy > Manage deployments**, then for **each** of the two deployments: pencil icon,
-   Version: **New version**, **Deploy**. The links stay the same.
+2. **Deploy > Manage deployments**, then for the **Client page** deployment (and the optional Dashboard one):
+   pencil icon, Version: **New version**, **Deploy**. The links stay the same.
 
 Cloudflare picks up page changes from GitHub by itself.
 
@@ -123,8 +127,8 @@ Cloudflare picks up page changes from GitHub by itself.
 | Reply-to email | Where client replies go. Blank means you |
 | Case owner emails | Who gets new case alerts. Blank means you |
 | Escalation emails | Who hears about late cases and "not fixed" answers. Blank means the case owners |
-| Dashboard users | Who may open the dashboard besides you |
-| Dashboard link | The short dashboard link (…workers.dev/dashboard), linked from alert emails |
+| Dashboard users | Who may sign in to the dashboard besides you (a sign-in link is emailed to them) |
+| Dashboard link | The dashboard address (…workers.dev/dashboard), linked from alert emails |
 | Office phone, Urgent phone | Shown to clients. Office phone also goes under the signature |
 | Test mode | Ticked: only you and the Test clients get email |
 | Test email | Where sample emails and test alerts go. Blank means you |
@@ -144,3 +148,4 @@ Cloudflare picks up page changes from GitHub by itself.
 - `node test/e2e.mjs /tmp/e2e` runs the real Worker under `wrangler dev` against that stand-in and clicks
   through the pages in Chrome, saving screenshots.
 - `npm run dev` serves the page locally; set `APPS_SCRIPT_URL` with `--var` to point it at a script.
+- `node test/make-dashboard-sample.mjs` rebuilds `public/dashboard/sample.json`, the made-up data behind `/dashboard/?demo=1`.

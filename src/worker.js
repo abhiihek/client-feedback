@@ -5,20 +5,22 @@
  * - Passes the page's answers to the Google Apps Script web app (APPS_SCRIPT_URL),
  *   which keeps everything in the private Google Sheet and sends the emails.
  *
- * - /dashboard is the team's short link: it forwards to the dashboard web app (DASHBOARD_URL),
- *   which asks for the company Google sign-in and lets in only Settings > Dashboard users.
+ * - Serves the team's dashboard at /dashboard/ (public/dashboard/). People sign in with an email link;
+ *   the session lives in an HttpOnly cookie that only this Worker reads and passes to the script.
  *
  * Clients never see a Google address, and the page works without any Google sign-in.
  */
 
-const ACTIONS = new Set(['load', 'submit', 'urgent', 'confirmLoad', 'confirm', 'stop']);
+const ACTIONS = new Set(['load', 'submit', 'urgent', 'confirmLoad', 'confirm', 'stop',
+  'dashLink', 'dashSignIn', 'dash', 'dashSignOut']);
 const MAX_BODY = 16 * 1024;
+const COOKIE = 'fbdash';
+const SESSION_SECONDS = 30 * 24 * 3600;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api') return api(request, env, url);
-    if (url.pathname === '/dashboard' || url.pathname === '/dashboard/') return dashboard(env);
     if (url.pathname === '/health') {
       return json({ ok: true, configured: validTarget(env.APPS_SCRIPT_URL) });
     }
@@ -46,6 +48,9 @@ async function api(request, env, url) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || !ACTIONS.has(body.action)) {
     return json({ ok: false, error: 'bad' }, 400);
   }
+  // The dashboard session comes only from the cookie, never from the page.
+  delete body.session;
+  if (body.action === 'dash' || body.action === 'dashSignOut') body.session = readCookie(request, COOKIE);
 
   let res;
   try {
@@ -66,19 +71,34 @@ async function api(request, env, url) {
     return json({ ok: false, error: 'server' }, 502);
   }
   if (!out || typeof out !== 'object' || typeof out.ok !== 'boolean') return json({ ok: false, error: 'server' }, 502);
+  if (body.action === 'dashSignIn' && out.ok) {
+    const sid = /^[0-9a-f]{64}$/.test(String(out.session || '')) ? out.session : '';
+    delete out.session;
+    if (!sid) return json({ ok: false, error: 'server' }, 502);
+    return json(out, 200, { 'set-cookie': sessionCookie(url, sid, SESSION_SECONDS) });
+  }
+  if (body.action === 'dashSignOut' || (body.action === 'dash' && out.error === 'signin')) {
+    return json(out, 200, { 'set-cookie': sessionCookie(url, '', 0) });
+  }
   return json(out);
 }
 
-/** The team's short dashboard link. A redirect, so Google's own sign-in and access check still apply. */
-function dashboard(env) {
-  const to = String(env.DASHBOARD_URL || '');
-  if (!googleApp(to)) {
-    return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+function readCookie(request, name) {
+  const all = request.headers.get('cookie') || '';
+  for (const part of all.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) {
+      const v = part.slice(i + 1).trim();
+      return /^[0-9a-f]{64}$/.test(v) ? v : '';
+    }
   }
-  return new Response(null, {
-    status: 302,
-    headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow' },
-  });
+  return '';
+}
+
+/** Only sent back to /api, never readable by page scripts, never sent from another site. */
+function sessionCookie(url, value, maxAge) {
+  return COOKIE + '=' + value + '; Path=/api; Max-Age=' + maxAge + '; HttpOnly; SameSite=Strict' +
+    (url.protocol === 'https:' ? '; Secure' : '');
 }
 
 /** A Google Apps Script web app address. */

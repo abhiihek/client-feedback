@@ -266,16 +266,83 @@ try {
   await p.waitForSelector('.hero-num');
   await shot(p, 'dashboard-test-phone.png');
 
+  // The dashboard on our own address: email-link sign-in, then the numbers (test data here).
+  {
+    const short = await fetch(WORKER + '/dashboard', { redirect: 'manual' });
+    check([301, 302, 307, 308].includes(short.status) && /\/dashboard\/$/.test(short.headers.get('location') || ''),
+      'the short link /dashboard opens the dashboard page');
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+    const d = await ctx.newPage();
+    d.on('pageerror', (e) => errors.push(e.message));
+    d.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await d.goto(WORKER + '/dashboard/');
+    await d.waitForSelector('#email');
+    await d.screenshot({ path: path.join(out, 'dash-1-signin.png') });
+    const before = env.outbox.length;
+    await d.fill('#email', 'stranger@example.org');
+    await d.click('button[type=submit]');
+    await d.waitForSelector('text=Check your email');
+    check(env.outbox.length === before, 'someone not on the list gets the same screen and no email');
+    await d.click('text=Use a different email');
+    await d.fill('#email', OWNER.toUpperCase());
+    await d.click('button[type=submit]');
+    await d.waitForSelector('text=Check your email');
+    await d.screenshot({ path: path.join(out, 'dash-2-check-email.png') });
+    const mail = env.outbox[env.outbox.length - 1];
+    check(mail.to === OWNER && mail.subject === 'Sign in to the client feedback dashboard', 'the sign-in link is emailed to the owner');
+    const link = /href="([^"]+\/dashboard\/\?k=[0-9a-f]{64})"/.exec(mail.htmlBody)[1];
+    check(link.startsWith(WORKER + '/dashboard/?k='), 'the link opens our own address');
+    await d.goto(link);
+    await d.waitForSelector('text=Continue to the dashboard');
+    check(Object.keys(env.props ? Object.fromEntries(env.props) : {}).some((k) => k.startsWith('DL_')), 'opening the link alone does not use it up (safe from email scanners)');
+    await d.screenshot({ path: path.join(out, 'dash-3-continue.png') });
+    await d.click('text=Continue to the dashboard');
+    await d.waitForSelector('.kpis');
+    check(!/[?&]k=/.test(d.url()), 'the sign-in code leaves the address bar');
+    check(!(await d.evaluate(() => document.cookie)).includes('fbdash'), 'page scripts cannot read the session cookie');
+    check(/Test mode is on/.test(await d.textContent('main')), 'the dashboard says when it shows test data');
+    check(/Demo site A/.test(await d.textContent('main')), 'the dashboard shows the test round');
+    await d.waitForTimeout(300);
+    await d.screenshot({ path: path.join(out, 'dash-4-test-round.png'), fullPage: true });
+    const sid = (await ctx.cookies()).find((c) => c.name === 'fbdash');
+    check(sid && sid.httpOnly && sid.sameSite === 'Strict' && sid.path === '/api', 'the session cookie is HttpOnly, SameSite=Strict, for /api only');
+
+    // The same link a second time does nothing.
+    const other = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const d2 = await other.newPage();
+    await d2.goto(link);
+    await d2.click('text=Continue to the dashboard');
+    await d2.waitForSelector('text=already used');
+    check(!(await other.cookies()).some((c) => c.name === 'fbdash'), 'a used link cannot sign in again');
+    await other.close();
+
+    // Sign out ends the session on the server too.
+    await d.click('text=Sign out');
+    await d.waitForSelector('text=You are signed out.');
+    const again = await (await fetch(WORKER + '/api', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'fbdash=' + sid.value },
+      body: JSON.stringify({ action: 'dash' }) })).json();
+    check(again.ok === false && again.error === 'signin', 'after sign out the old session is refused');
+
+    // The layout with made-up sample data, for anyone to see.
+    await d.goto(WORKER + '/dashboard/?demo=1');
+    await d.waitForSelector('.kpis');
+    await d.waitForTimeout(300);
+    await d.screenshot({ path: path.join(out, 'dash-5-sample-laptop.png'), fullPage: true });
+    await ctx.close();
+    const ph = await page();
+    await ph.goto(WORKER + '/dashboard/?demo=1');
+    await ph.waitForSelector('.kpis');
+    await ph.waitForTimeout(300);
+    await ph.screenshot({ path: path.join(out, 'dash-6-sample-phone.png'), fullPage: true });
+  }
+
   // The API refuses what it should.
   const bad = await fetch(WORKER + '/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'setup' }) });
-  check(bad.status === 400, 'the worker passes only the six page actions');
+  check(bad.status === 400, 'the worker passes only the page and dashboard actions');
   const get = await fetch(WORKER + '/api');
   check(get.status === 405, 'the API takes POST only');
   const hdr = await fetch(WORKER + '/');
   check(/frame-ancestors 'none'/.test(hdr.headers.get('content-security-policy') || ''), 'the page sends its security headers');
-  const dash = await fetch(WORKER + '/dashboard', { redirect: 'manual' });
-  check(dash.status === 302 && /^https:\/\/script\.google\.com\/a\/macros\/stalwartgroup\.in\/s\/[\w-]+\/exec$/.test(dash.headers.get('location') || ''),
-    'the short dashboard link opens the dashboard');
   check(errors.length === 0, 'no errors in the browser console' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {
   await browser.close();
