@@ -113,12 +113,13 @@ Cloudflare picks up page changes from GitHub by itself.
 | Form link | Address of the Cloudflare page. Every email links here |
 | Client list file | The Z1 pilot client list sheet (file id or link) |
 | Sender name | Name clients see on the email |
+| Signed by | Name and designation at the end of client emails, comma separated. Blank means Client Care Team |
 | Reply-to email | Where client replies go. Blank means you |
 | Case owner emails | Who gets new case alerts. Blank means you |
 | Escalation emails | Who hears about late cases and "not fixed" answers. Blank means the case owners |
 | Dashboard users | Who may open the dashboard besides you |
 | Dashboard link | The dashboard address, linked from alert emails |
-| Office phone, Urgent phone | Shown to clients |
+| Office phone, Urgent phone | Shown to clients. Office phone also goes under the signature |
 | Test mode | Ticked: only you and the Test clients get email |
 | Test email | Where sample emails and test alerts go. Blank means you |
 | Emails per run | Emails sent every 10 minutes while a round is sending |

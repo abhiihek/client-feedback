@@ -145,6 +145,24 @@ test('client emails carry the logo inside the email, not as a web image', () => 
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
     assert.ok(bytes.length > 1000 && bytes.length < 20000);
   }
+  const single = env.outbox.find((m) => /Test site A/.test(m.subject));
+  for (const r of [1, 2, 3, 4]) {
+    assert.match(single.htmlBody, new RegExp('<img src="cid:face' + r + '"'));
+    assert.match(single.htmlBody, new RegExp('[?]t=L[0-9a-f]{32}&amp;r=' + r + '"'));
+    assert.equal(single.inlineImages['face' + r].getContentType(), 'image/png');
+  }
+  assert.match(single.htmlBody, /Dear Sir\/Madam,/);
+  assert.match(single.htmlBody, /To stop these emails, reply with &quot;Stop&quot;/);
+  assert.match(single.htmlBody, /Warm regards,<br><b[^>]*>Client Care Team<\/b>/);
+  const multi = env.outbox.find((m) => /2 sites/.test(m.subject));
+  assert.ok(!/cid:face/.test(multi.htmlBody) && !multi.inlineImages.face4, 'faces only where there is one site');
+
+  env.setSetting('Signed by', 'Abhishek H G, Manager - Client Services');
+  env.setSetting('Office phone', '080 1234 5678');
+  env.run('menuSendTest');
+  const signed = env.outbox[env.outbox.length - 1];
+  assert.match(signed.htmlBody, /<b[^>]*>Abhishek H G<\/b><br>Manager - Client Services<br>Stalwart People Services India Limited<br>Phone: 080 1234 5678/);
+  assert.match(signed.body, /Warm regards,\nAbhishek H G\nManager - Client Services/);
 });
 
 test('a fixed case asks the client, reopens on no and closes on yes', () => {

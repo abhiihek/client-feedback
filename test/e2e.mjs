@@ -99,8 +99,8 @@ try {
     }, {
       subject: m.subject, to: m.to,
       // A mail app shows the inline logo; here it becomes a data address so the picture matches.
-      html: m.htmlBody.replace('cid:stalwartlogo', 'data:image/png;base64,' +
-        Buffer.from(m.inlineImages.stalwartlogo.getBytes()).toString('base64')),
+      html: m.htmlBody.replace(/cid:([a-z0-9]+)/g, (_, id) => 'data:image/png;base64,' +
+        Buffer.from(m.inlineImages[id].getBytes()).toString('base64')),
     });
     await shot(p, name);
   }
