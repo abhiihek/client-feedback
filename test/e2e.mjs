@@ -200,6 +200,18 @@ try {
   await p.waitForSelector('h1');
   check(/not valid/.test(await p.textContent('h1')), 'a wrong link shows a clear message');
 
+  // Unsubscribe: the link opens a page, and only the button stops the emails.
+  p = await page();
+  await p.goto(linkOf(multi) + '&stop=1');
+  await p.waitForSelector('#stopbtn');
+  check(env.rows('Unsubscribed').length === 0, 'opening the Unsubscribe link changes nothing (safe from email scanners)');
+  await shot(p, 'page-8-unsubscribe.png');
+  await p.click('#stopbtn');
+  await p.waitForSelector('.done');
+  check(env.rows('Unsubscribed').some((r) => r['Client email'] === 'dummy2@example.org'), 'the Unsubscribe button puts the address on the Unsubscribed tab');
+  check(/unsubscribed/.test(await p.textContent('h1')), 'the page confirms it');
+  await shot(p, 'page-9-unsubscribed.png');
+
   // Dashboard after all this, in test mode.
   fs.writeFileSync(path.join(out, 'dashboard-test.html'), dashboardHtml(env));
   p = await page();
@@ -209,7 +221,7 @@ try {
 
   // The API refuses what it should.
   const bad = await fetch(WORKER + '/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'setup' }) });
-  check(bad.status === 400, 'the worker passes only the five page actions');
+  check(bad.status === 400, 'the worker passes only the six page actions');
   const get = await fetch(WORKER + '/api');
   check(get.status === 405, 'the API takes POST only');
   const hdr = await fetch(WORKER + '/');

@@ -94,6 +94,8 @@
   /* Buttons */
   .actions { margin-top: 24px; }
   .actions.tight { margin-top: 12px; margin-bottom: 4px; }
+  .actions .btn + .btn { margin-top: 10px; }
+  @media (min-width: 481px) { .actions .btn + .btn { margin-top: 0; margin-left: 10px; } }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; min-width: 200px; min-height: 48px; margin: 0;
     font: inherit; font-size: 16px; font-weight: 600; color: #fff; background: var(--brand); text-align: center; text-decoration: none;

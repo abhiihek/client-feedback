@@ -78,6 +78,8 @@ Cloudflare deploys the `main` branch. If the code is on another branch, set it u
 
 1. **Client feedback > Send me a sample email.** Two emails come to you: one site, and two sites.
    Tap a face, try a Poor rating, and see the case alert arrive and the case appear in the Cases tab.
+   To show someone else, for example your manager, put their email in **Settings > Sample email also to**
+   first: they get their own two samples, once.
 2. Put dummy addresses in the **Test clients** tab (or send them to Claude).
 3. **Client feedback > Start a new round.** In Test mode it goes only to those dummy addresses.
    Answer from the dummy inboxes and watch the dashboard and the Cases tab.
@@ -97,6 +99,8 @@ Cloudflare deploys the `main` branch. If the code is on another branch, set it u
   Every change is logged in **Case log**.
 - FOs add missing client emails in the **Missing emails** tab of the client list. The next round picks them up.
 - The sheet's **Dashboard** tab is a quick summary; the dashboard link has every detail.
+- Clients who tap **Unsubscribe** in an email are listed in the **Unsubscribed** tab and get no more feedback
+  emails or reminders. If a client asks by phone or by reply, type their email on a new row there.
 
 ## After a code change
 
@@ -122,6 +126,8 @@ Cloudflare picks up page changes from GitHub by itself.
 | Office phone, Urgent phone | Shown to clients. Office phone also goes under the signature |
 | Test mode | Ticked: only you and the Test clients get email |
 | Test email | Where sample emails and test alerts go. Blank means you |
+| Sample email also to | Others who get the two sample emails once, for example your manager |
+| Company address | Office address in the small print of client emails. Blank leaves it out |
 | Emails per run | Emails sent every 10 minutes while a round is sending |
 | Reminder after days | One reminder after this many days, only to sites that have not answered |
 | Close round after days | The round closes by itself after this |

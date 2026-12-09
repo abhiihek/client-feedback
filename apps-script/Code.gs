@@ -34,6 +34,7 @@ const TAB = {
   log: 'Case log',
   settings: 'Settings',
   testClients: 'Test clients',
+  stops: 'Unsubscribed',
 };
 
 const COLS = {
@@ -48,6 +49,7 @@ const COLS = {
   log: ['Time', 'Case', 'Who', 'What', 'Detail'],
   settings: ['Setting', 'Value', 'What it does'],
   testClients: ['Site code', 'Unit', 'FO / manager', 'Client name', 'Client email', 'Phone'],
+  stops: ['Time', 'Client email', 'Sites', 'How', 'Test'],
 };
 
 const TAB_COLS = {};
@@ -57,6 +59,7 @@ TAB_COLS[TAB.cases] = COLS.cases;
 TAB_COLS[TAB.log] = COLS.log;
 TAB_COLS[TAB.settings] = COLS.settings;
 TAB_COLS[TAB.testClients] = COLS.testClients;
+TAB_COLS[TAB.stops] = COLS.stops;
 
 const SAMPLE_ROUND = 'TEST';
 const LOGO_CID = 'stalwartlogo';
@@ -100,8 +103,10 @@ const SETTINGS = [
   ['Dashboard link', '', 'Address of the dashboard page (the second web app deployment, see the README). Case alert emails link to it.'],
   ['Office phone', '', 'Shown to clients on the page and in emails.'],
   ['Urgent phone', '', 'Shown on the urgent issue page and in emails.'],
+  ['Company address', '', 'Office address in small print at the bottom of client emails. Blank leaves it out.'],
   ['Test mode', true, 'While ticked, nothing is emailed to real clients: a round goes only to the dummy addresses in the Test clients tab. Untick it to go live.'],
   ['Test email', '', 'Where sample emails and test alerts go. Blank means you.'],
+  ['Sample email also to', '', 'Others who should get the two sample emails as a client would, for example your manager, comma separated. Each gets their own links, and their answers are saved as test data. Emptied after sending, so each person gets them once.'],
   ['Round name', '', 'Set by the menu when a round starts.'],
   ['Round status', ROUND.none, 'Not started, Sending, Paused or Closed. Set by the menu.'],
   ['Round started', '', 'Set by the menu when a round starts.'],
@@ -158,6 +163,7 @@ function setup() {
   ensureTab_(TAB.log, COLS.log, 4);
   ensureTab_(TAB.settings, COLS.settings, 5);
   ensureTab_(TAB.testClients, COLS.testClients, 6);
+  ensureTab_(TAB.stops, COLS.stops, 7);
   ensureSettings_();
   ensureTestClients_();
   try {
@@ -228,7 +234,7 @@ function installTriggers_() {
 
 function formatTabs_() {
   const ss = book_();
-  [TAB.cases, TAB.responses, TAB.units, TAB.log, TAB.settings, TAB.testClients].forEach(function (name) {
+  [TAB.cases, TAB.responses, TAB.units, TAB.log, TAB.settings, TAB.testClients, TAB.stops].forEach(function (name) {
     const sh = ss.getSheetByName(name);
     const cols = TAB_COLS[name];
     sh.setFrozenRows(1);
@@ -241,6 +247,7 @@ function formatTabs_() {
   setColFormat_(TAB.cases, ['Opened', 'Due by', 'Asked client', 'Escalated', 'Last update', 'Closed'], dt);
   setColFormat_(TAB.cases, ['Fix date'], 'dd mmm yyyy');
   setColFormat_(TAB.log, ['Time'], dt);
+  setColFormat_(TAB.stops, ['Time'], dt);
 
   const cases = ss.getSheetByName(TAB.cases);
   const statusCol = COLS.cases.indexOf('Status') + 1;
@@ -415,7 +422,20 @@ function menuSendTest() {
     notify_('Add the page address in Settings > Form link first.');
     return;
   }
-  const to = testAddress_(s);
+  const me = testAddress_(s);
+  const others = list_(s['Sample email also to']).filter(function (x, i, all) {
+    return x.toLowerCase() !== me.toLowerCase() && all.indexOf(x) === i;
+  });
+  const to = [me].concat(others);
+  to.forEach(function (addr) { sendSamples_(s, addr); });
+  if (others.length) setSetting_('Sample email also to', '');
+  notify_('Two sample emails went to ' + to.join(', ') + ': one for a single site and one for two sites. ' +
+    (others.length ? 'Settings > Sample email also to is empty again, so they get the samples only once. ' : '') +
+    'Try a Poor rating to see a case open. Sample answers and cases are marked Test.');
+}
+
+// Two sample emails to one address, each with its own links: one for a single site and one for two sites.
+function sendSamples_(s, to) {
   const now = new Date();
   const units = table_(TAB.units);
   const base = {
@@ -432,8 +452,6 @@ function menuSendTest() {
   rows.forEach(function (r) { append_(units, r); });
   mail_(s, requestEmail_(s, [rows[0]], false, true), true);
   mail_(s, requestEmail_(s, [rows[1], rows[2]], false, true), true);
-  notify_('Two sample emails went to ' + to + ': one for a single site and one for two sites. ' +
-    'Try a Poor rating to see a case open. Sample answers and cases are marked Test.');
 }
 
 function menuStartRound() {
@@ -467,7 +485,9 @@ function menuStartRound() {
     ui.alert('Could not read the client list', String(err.message || err), ui.ButtonSet.OK);
     return;
   }
-  const ready = all.filter(function (u) { return EMAIL_RE.test(u.email); });
+  const stopped = stoppedEmails_();
+  const withEmail = all.filter(function (u) { return EMAIL_RE.test(u.email); });
+  const ready = withEmail.filter(function (u) { return !isStopped_(stopped, u.email); });
   const groups = groupBy_(ready, 'email');
   const emails = Object.keys(groups).length;
   if (!emails) {
@@ -479,7 +499,9 @@ function menuStartRound() {
     (test ? 'Test mode is on, so this round goes only to the dummy addresses in the Test clients tab. ' : '') +
     emails + ' emails will go out, covering ' + ready.length + ' of ' + all.length + ' units, ' +
     num_(s['Emails per run'], 20) + ' every 10 minutes.' +
-    (all.length > ready.length ? ' ' + (all.length - ready.length) + ' units have no email yet and are left out.' : '') +
+    (all.length > withEmail.length ? ' ' + (all.length - withEmail.length) + ' units have no email yet and are left out.' : '') +
+    (withEmail.length > ready.length ? ' ' + (withEmail.length - ready.length) +
+      ' units are left out because the client unsubscribed (see the Unsubscribed tab).' : '') +
     ' Continue?',
     ui.ButtonSet.YES_NO);
   if (go !== ui.Button.YES) return;
@@ -570,11 +592,16 @@ function sendQueued_(s) {
     return r['Round'] === round && r['Email status'] === 'Queued' && (r['Test'] === true) === test;
   });
   const groups = groupBy_(queued, 'Link id');
+  const stopped = stoppedEmails_();
   let budget = Math.min(num_(s['Emails per run'], 20), MailApp.getRemainingDailyQuota() - 20);
   Object.keys(groups).forEach(function (id) {
     if (budget <= 0) return;
-    budget--;
     const rows = groups[id];
+    if (isStopped_(stopped, rows[0]['Client email'])) {
+      rows.forEach(function (r) { setCells_(units, r._row, { 'Email status': 'Unsubscribed' }); });
+      return;
+    }
+    budget--;
     let status = 'Sent';
     try {
       if (!mail_(s, requestEmail_(s, rows, false, test), test)) status = 'Queued';
@@ -598,11 +625,13 @@ function sendReminders_(s) {
     return r['Round'] === round && (r['Test'] === true) === test && r['Email status'] === 'Sent';
   });
   const groups = groupBy_(sent, 'Link id');
+  const stopped = stoppedEmails_();
   let budget = Math.min(num_(s['Emails per run'], 20), MailApp.getRemainingDailyQuota() - 20);
   Object.keys(groups).forEach(function (id) {
     const rows = groups[id];
     if (budget <= 0) return;
     if (rows.some(function (r) { return r['Reminded']; })) return;
+    if (isStopped_(stopped, rows[0]['Client email'])) return;
     if (!(rows[0]['Sent'] instanceof Date) || rows[0]['Sent'].getTime() > cutoff) return;
     const open = rows.filter(function (r) { return !r['Answered']; });
     if (!open.length) return;
@@ -797,6 +826,7 @@ function api_(action, p) {
       case 'urgent': return urgent_(p);
       case 'confirmLoad': return confirmLoad_(p);
       case 'confirm': return confirm_(p);
+      case 'stop': return stop_(p);
       default: return fail_('bad');
     }
   } catch (err) {
@@ -821,6 +851,7 @@ function load_(p) {
       return { code: String(r['Site code']), name: String(r['Unit']), rating: String(r['Rating'] || '') };
     }),
     phoneOnFile: mask_(mine[0]['Phone']),
+    stopped: isStopped_(stoppedEmails_(), mine[0]['Client email']),
     officePhone: str_(s['Office phone']),
     urgentPhone: str_(s['Urgent phone']),
     keepDays: num_(s['Keep data for days'], 90),
@@ -932,6 +963,53 @@ function urgent_(p) {
   }
   alertCase_(s, created);
   return ok_({ urgentPhone: str_(s['Urgent phone']) });
+}
+
+// The Unsubscribe link in client emails opens the page, and only the button there lands here, because email
+// security scanners open links. The address goes on the Unsubscribed tab, and no feedback email or reminder goes
+// to it again, in this round or later ones. Emails about a case the client raised still go.
+function stop_(p) {
+  const t = id_(p.t, 'L');
+  if (!t) return fail_('link');
+  if (!rate_('stop:' + t, 10, 600)) return fail_('busy');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const mine = table_(TAB.units).rows.filter(function (r) { return r['Link id'] === t; });
+    if (!mine.length) return fail_('link');
+    const email = str_(mine[0]['Client email']).toLowerCase();
+    if (!isStopped_(stoppedEmails_(), email)) {
+      append_(stopTable_(), {
+        Time: new Date(), 'Client email': safe_(email),
+        Sites: safe_(mine.map(function (r) { return String(r['Unit']); }).join(', ')),
+        How: 'Unsubscribe link', Test: mine[0]['Test'] === true,
+      });
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return ok_({});
+}
+
+// Addresses on the Unsubscribed tab, in lower case. Clients add themselves with the Unsubscribe link; the team can
+// also type an address there, for example when a client asks by phone or replies "stop".
+function stoppedEmails_() {
+  const out = {};
+  if (!book_().getSheetByName(TAB.stops)) return out;
+  table_(TAB.stops).rows.forEach(function (r) {
+    list_(r['Client email']).forEach(function (e) { out[e.toLowerCase()] = true; });
+  });
+  return out;
+}
+
+function isStopped_(stopped, email) {
+  return Boolean(stopped[str_(email).toLowerCase()]);
+}
+
+// The Unsubscribed tab, created here too in case the newest code was pasted without running Set up or repair.
+function stopTable_() {
+  ensureTab_(TAB.stops, COLS.stops, 7);
+  return table_(TAB.stops);
 }
 
 function confirmLoad_(p) {
@@ -1207,15 +1285,18 @@ function log_(caseNo, who, what, detail) {
 
 /** The one place that sends email. In Test mode only internal and test addresses get mail. */
 function mail_(s, msg, isTest) {
-  let internal = [testAddress_(s)].concat(owners_(s), escalation_(s));
-  if (isTestMode_(s) || isTest) internal = internal.concat(testClientEmails_());
-  internal = internal.map(function (x) { return x.toLowerCase(); });
   const to = list_(msg.to);
   if (!to.length) return false;
-  const allInternal = to.every(function (x) { return internal.indexOf(x.toLowerCase()) >= 0; });
-  if ((isTestMode_(s) || isTest) && !allInternal && !msg.internal) {
-    console.warn('Not sent while in test mode: ' + msg.subject);
-    return false;
+  if ((isTestMode_(s) || isTest) && !msg.internal) {
+    // Test emails go only to the team, the dummy test clients and people who were sent a sample.
+    const lower = function (x) { return String(x).toLowerCase(); };
+    let internal = [testAddress_(s)].concat(owners_(s), escalation_(s), testClientEmails_()).map(lower);
+    const inside = function () { return to.every(function (x) { return internal.indexOf(lower(x)) >= 0; }); };
+    if (!inside()) internal = internal.concat(sampleEmails_());
+    if (!inside()) {
+      console.warn('Not sent while in test mode: ' + msg.subject);
+      return false;
+    }
   }
   const opts = {
     to: to.join(','),
@@ -1256,6 +1337,8 @@ function requestEmail_(s, rows, reminder, isTest) {
   const subject = (isTest ? '[TEST] ' : '') + (reminder ? 'Reminder: ' : '') +
     'How is our security service at ' + where + '?';
   const sign = signature_(s);
+  const thanks = 'Thank you for your continued trust in Stalwart.';
+  const nudge = 'This is a gentle reminder, in case our earlier email was missed.';
 
   let choose;
   if (single) {
@@ -1268,7 +1351,7 @@ function requestEmail_(s, rows, reminder, isTest) {
         '<img src="cid:face' + r + '" alt="" width="40" height="40" ' +
         'style="display:block;margin:0 auto 6px;border:0;width:40px;height:40px">' + label + '</a></td>';
     };
-    choose = '<p style="margin:0 0 16px">Please tap one to tell us. We read every response.</p>' +
+    choose = '<p style="margin:0 0 18px">' + thanks + ' Please tap one option below. We read every response.</p>' +
       '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed"><tr>' +
       face(4, 'Excellent') + face(3, 'Good') + face(2, 'Average') + face(1, 'Poor') + '</tr></table>';
   } else {
@@ -1277,81 +1360,102 @@ function requestEmail_(s, rows, reminder, isTest) {
     };
     const shown = units.slice(0, 15).map(function (u) { return line('&bull;&nbsp; ' + esc_(u), '#1f2933'); }).join('');
     const more = units.length > 15 ? line('and ' + (units.length - 15) + ' more', '#4b5563') : '';
-    choose = '<p style="margin:0 0 12px">We would like your feedback on these sites. We read every response.</p>' +
+    choose = '<p style="margin:0 0 14px">' + thanks + ' We would value your feedback on our service at these sites. ' +
+      'We read every response.</p>' +
       '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' +
       '<tr><td style="background:#f6f8fa;border-radius:8px;padding:12px 18px">' +
       '<table role="presentation" cellpadding="0" cellspacing="0" border="0">' + shown + more + '</table></td></tr></table>' +
       '<p style="margin:22px 0 0;text-align:center">' + pillButton_(link, 'Give feedback') + '</p>';
   }
-  const urgent = 'Urgent security issue? ' + (urgentPhone ? 'Call ' + esc_(urgentPhone) + ' or ' : '') +
+  const urgent = 'For an urgent security issue, please ' + (urgentPhone ? 'call ' + esc_(urgentPhone) + ' or ' : '') +
     '<a href="' + esc_(link + '&urgent=1') + '" style="color:#1c2e51">report it here</a>.';
-  const html = emailFrame_(s, 'How is our security service at ' + esc_(where) + '?',
-    'It takes less than a minute.',
-    '<p style="margin:0 0 14px">Dear Sir/Madam,</p>' +
-    (reminder ? '<p style="margin:0 0 14px">A gentle reminder, in case our earlier email was missed.</p>' : '') +
-    choose +
-    infoBox_('If anything is not right, our team will call you within ' + hours + ' hours and fix it.') +
-    '<p style="margin:16px 0 0;font-size:14px;color:#4b5563">' + urgent + '</p>' +
-    sign.html + copyLink_(link));
-  const text = 'Dear Sir/Madam,\n\n' + (reminder ? 'A gentle reminder, in case our earlier email was missed.\n\n' : '') +
-    'We would like to know how our security service is going at ' + (single ? units[0] : 'these sites: ' + units.join(', ')) +
-    '. It takes less than a minute:\n' + link + '\n\nIf anything is not right, our team will call you within ' + hours +
-    ' hours and fix it.\nUrgent security issue? ' + (urgentPhone ? 'Call ' + urgentPhone + ' or report it at ' : 'Report it at ') +
-    link + '&urgent=1\n\n' + sign.text + '\n\n' + footerText_(s) + ' To stop these emails, reply with "Stop".';
+  const html = emailFrame_(s, {
+    preheader: reminder ? 'A gentle reminder: one tap tells us how we are doing.' : thanks + ' One tap tells us how we are doing.',
+    title: 'How is our security service at ' + esc_(where) + '?',
+    sub: 'It takes less than a minute.',
+    stopLink: link + '&stop=1',
+    body: '<p style="margin:0 0 14px">Dear Sir/Madam,</p>' +
+      (reminder ? '<p style="margin:0 0 14px">' + nudge + '</p>' : '') +
+      choose +
+      infoBox_('If anything needs attention, our team will call you within ' + hours + ' hours to put it right.') +
+      '<p style="margin:16px 0 0;font-size:14px;color:#4b5563">' + urgent + '</p>' +
+      sign.html + copyLink_(link),
+  });
+  const text = 'Dear Sir/Madam,\n\n' + (reminder ? nudge + '\n\n' : '') +
+    thanks + ' How is our security service at ' + (single ? units[0] : 'these sites: ' + units.join(', ')) +
+    '? Please tell us here. It takes less than a minute:\n' + link +
+    '\n\nIf anything needs attention, our team will call you within ' + hours + ' hours to put it right.\n' +
+    'For an urgent security issue, please ' + (urgentPhone ? 'call ' + urgentPhone + ' or report it here: ' : 'report it here: ') +
+    link + '&urgent=1\n\n' + sign.text + '\n\n' + footerText_(s) + '\nUnsubscribe: ' + link + '&stop=1';
   return { to: rows[0]['Client email'], subject: subject, html: html, text: text };
 }
 
 function confirmEmail_(s, c, isTest) {
   const link = formBase_(s) + '/?c=' + c['Confirm id'];
-  const opened = c['Opened'] instanceof Date ? Utilities.formatDate(c['Opened'], TZ, 'd MMM') : 'recently';
+  const on = c['Opened'] instanceof Date ? ' on ' + Utilities.formatDate(c['Opened'], TZ, 'd MMM') : '';
   const subject = (isTest ? '[TEST] ' : '') + 'Is it fixed? Your feedback on ' + c['Unit'];
   const sign = signature_(s);
-  const html = emailFrame_(s, 'Is the issue at ' + esc_(c['Unit']) + ' fixed?',
-    'One tap tells us.',
-    '<p style="margin:0 0 14px">Dear Sir/Madam,</p>' +
-    '<p style="margin:0 0 14px">Thank you for telling us about the issue at <b>' + esc_(c['Unit']) + '</b> on ' + esc_(opened) +
-    '. Our team has acted on it. Is it fixed now?</p>' +
-    '<p style="margin:22px 0 0;text-align:center">' + pillButton_(link + '&a=yes', 'Yes, it is fixed') +
-    pillButton_(link + '&a=no', 'No, not yet', true) + '</p>' +
-    sign.html);
-  const text = 'Dear Sir/Madam,\n\nThank you for telling us about the issue at ' + c['Unit'] + ' on ' + opened +
-    '. Our team has acted on it. Is it fixed now? Please tell us here:\n' + link + '\n\n' + sign.text + '\n\n' + footerText_(s) +
-    ' To stop these emails, reply with "Stop".';
+  const ask = '. Our team has acted on it. Could you please confirm whether it is fixed now?';
+  const html = emailFrame_(s, {
+    preheader: 'Our team has acted on the issue you reported. One tap tells us if it is fixed.',
+    title: 'Is the issue at ' + esc_(c['Unit']) + ' fixed?',
+    sub: 'One tap tells us.',
+    body: '<p style="margin:0 0 14px">Dear Sir/Madam,</p>' +
+      '<p style="margin:0 0 14px">Thank you for letting us know about the issue at <b>' + esc_(c['Unit']) + '</b>' +
+      esc_(on) + esc_(ask) + '</p>' +
+      '<p style="margin:22px 0 0;text-align:center">' + pillButton_(link + '&a=yes', 'Yes, it is fixed') +
+      pillButton_(link + '&a=no', 'No, not yet', true) + '</p>' +
+      sign.html,
+  });
+  const text = 'Dear Sir/Madam,\n\nThank you for letting us know about the issue at ' + c['Unit'] + on + ask +
+    ' Please tell us here:\n' + link + '\n\n' + sign.text + '\n\n' + footerText_(s);
   return { to: c['Client email'], subject: subject, html: html, text: text };
 }
 
 // Client emails follow the style of large companies' service emails: a light grey page, a white card with the
 // logo, the question and a short subline centred on top, the text left-aligned, buttons centred, and the small print
-// centred under the card. Tables keep the layout in Outlook too.
-function emailFrame_(s, title, sub, body) {
+// centred under the card (services, why the client got the email, Unsubscribe, company). Tables keep the layout in
+// Outlook too. o: { preheader, title, sub, body, stopLink }; title, sub and body are HTML.
+function emailFrame_(s, o) {
   const logo = '<img src="cid:' + LOGO_CID + '" alt="Stalwart" width="120" height="38" ' +
     'style="display:block;margin:0 auto;border:0;width:120px;height:38px">';
   const small = 'font-size:12px;line-height:1.6;color:#6b7280;';
-  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f3f5" ' +
+  const address = str_(s['Company address']);
+  const links = (o.stopLink ? '<a href="' + esc_(o.stopLink) + '" style="color:#6b7280">Unsubscribe</a> &nbsp;|&nbsp; ' : '') +
+    '<a href="https://stalwartgroup.com/" style="color:#6b7280">stalwartgroup.com</a>';
+  return preheader_(o.preheader) +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f3f5" ' +
     'style="background:#f1f3f5"><tr><td align="center" style="padding:28px 12px">' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" ' +
     'style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e3e7ec;border-radius:10px">' +
     '<tr><td align="center" style="padding:30px 28px 24px;' + EMAIL_FONT + 'text-align:center">' + logo +
-    '<div style="margin:20px 0 0;font-size:24px;line-height:1.3;color:#1c2e51">' + title + '</div>' +
-    (sub ? '<div style="margin:8px 0 0;font-size:15px;line-height:1.5;color:#6b7280">' + sub + '</div>' : '') +
+    '<div style="margin:20px 0 0;font-size:24px;line-height:1.3;color:#1c2e51">' + o.title + '</div>' +
+    (o.sub ? '<div style="margin:8px 0 0;font-size:15px;line-height:1.5;color:#6b7280">' + o.sub + '</div>' : '') +
     '</td></tr>' +
     '<tr><td style="padding:0 28px"><div style="border-top:1px solid #e6eaef;font-size:0;line-height:0">&nbsp;</div></td></tr>' +
     '<tr><td style="padding:24px 28px 30px;' + EMAIL_FONT + 'font-size:15px;line-height:1.6;color:#3c4043;text-align:left">' +
-    body + '</td></tr></table>' +
+    o.body + '</td></tr></table>' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">' +
     '<tr><td align="center" style="padding:20px 20px 2px;' + EMAIL_FONT + 'font-size:13px;line-height:1.6;color:#1c2e51;' +
     'text-align:center">Security Services &middot; Facilities Management &middot; Staffing Solutions &middot; Intelisenz</td></tr>' +
     '<tr><td align="center" style="padding:10px 20px 4px;' + EMAIL_FONT + small + 'text-align:center">' +
     esc_(footerText_(s)) + '</td></tr>' +
-    '<tr><td align="center" style="padding:6px 20px 0;' + EMAIL_FONT + small + 'text-align:center">' +
-    'To stop these emails, reply with &quot;Stop&quot; &nbsp;|&nbsp; ' +
-    '<a href="https://stalwartgroup.com/" style="color:#6b7280">stalwartgroup.com</a><br>' +
-    '&copy; ' + new Date().getFullYear() + ' Stalwart People Services India Limited</td></tr></table>' +
+    '<tr><td align="center" style="padding:6px 20px 0;' + EMAIL_FONT + small + 'text-align:center">' + links + '<br>' +
+    '&copy; ' + new Date().getFullYear() + ' Stalwart People Services India Limited' +
+    (address ? '<br>' + esc_(address) : '') + '</td></tr></table>' +
     '</td></tr></table>';
 }
 
+// The grey line mail apps show after the subject in the inbox list. Hidden in the email itself; the spacer
+// characters after it stop mail apps from running on into the text of the email.
+function preheader_(text) {
+  if (!text) return '';
+  return '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;' +
+    'mso-hide:all;color:#f1f3f5">' + esc_(text) + new Array(41).join('&#847;&zwnj;&nbsp;') + '</div>';
+}
+
 function footerText_(s) {
-  return 'You received this email because Stalwart People Services provides security at your site. ' +
+  return 'You received this email because Stalwart provides security services at your site. ' +
     'Your answers are used only to improve our service and are kept for ' + num_(s['Keep data for days'], 90) + ' days.';
 }
 
@@ -1565,6 +1669,12 @@ function testClientUnits_() {
       client: str_(r['Client name']), email: str_(r['Client email']).toLowerCase(), phone: digits_(r['Phone']),
     };
   }).filter(function (u) { return u.code && u.unit; });
+}
+
+// Everyone who was sent a sample email, so test emails that follow from it (such as "Is it fixed?") reach them.
+function sampleEmails_() {
+  return table_(TAB.units).rows.filter(function (r) { return r['Round'] === SAMPLE_ROUND; })
+    .map(function (r) { return str_(r['Client email']).toLowerCase(); });
 }
 
 function testClientEmails_() {

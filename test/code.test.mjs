@@ -40,7 +40,7 @@ function goLive(env) {
 test('setup builds the tabs, settings, dashboard and one trigger, and can run twice', () => {
   const env = fresh();
   const names = env.ctx.SpreadsheetApp.getActiveSpreadsheet().getSheets().map((s) => s.getName());
-  assert.deepEqual(names, ['Dashboard', 'Cases', 'Responses', 'Round units', 'Case log', 'Settings', 'Test clients']);
+  assert.deepEqual(names, ['Dashboard', 'Cases', 'Responses', 'Round units', 'Case log', 'Settings', 'Test clients', 'Unsubscribed']);
   assert.deepEqual(env.rows('Test clients').map((r) => r['Site code']), ['TEST-01', 'TEST-02', 'TEST-03']);
   const settings = env.rows('Settings').map((r) => r.Setting);
   for (const key of ['Form link', 'Test mode', 'Round status', 'Emails per run', 'Pass mark']) assert.ok(settings.includes(key), key);
@@ -152,8 +152,12 @@ test('client emails carry the logo inside the email, not as a web image', () => 
     assert.equal(single.inlineImages['face' + r].getContentType(), 'image/png');
   }
   assert.match(single.htmlBody, /Dear Sir\/Madam,/);
-  assert.match(single.htmlBody, /To stop these emails, reply with &quot;Stop&quot;/);
+  assert.match(single.htmlBody, /^<div style="display:none[^>]*>Thank you for your continued trust in Stalwart\. One tap tells us how we are doing\./);
+  assert.match(single.htmlBody, /[?]t=L[0-9a-f]{32}&amp;stop=1" style="color:#6b7280">Unsubscribe<\/a>/);
+  assert.match(single.body, /\nUnsubscribe: https:\/\/client-feedback\.example\.workers\.dev\/\?t=L[0-9a-f]{32}&stop=1$/);
+  assert.doesNotMatch(single.htmlBody + single.body, /reply with/i);
   assert.match(single.htmlBody, /Warm regards,<br><b[^>]*>Client Care Team<\/b>/);
+  assert.doesNotMatch(single.htmlBody, /Pune|Chennai/, 'no address unless one is set');
   const multi = env.outbox.find((m) => /2 sites/.test(m.subject));
   assert.ok(!/cid:face/.test(multi.htmlBody) && !multi.inlineImages.face4, 'faces only where there is one site');
 
@@ -163,6 +167,90 @@ test('client emails carry the logo inside the email, not as a web image', () => 
   const signed = env.outbox[env.outbox.length - 1];
   assert.match(signed.htmlBody, /<b[^>]*>Abhishek H G<\/b><br>Manager - Client Services<br>Stalwart People Services India Limited<br>Phone: 080 1234 5678/);
   assert.match(signed.body, /Warm regards,\nAbhishek H G\nManager - Client Services/);
+
+  env.setSetting('Company address', 'No. 1, Sample Road, Bengaluru 560001');
+  env.run('menuSendTest');
+  assert.match(env.outbox[env.outbox.length - 1].htmlBody, /India Limited<br>No\. 1, Sample Road, Bengaluru 560001<\/td>/);
+});
+
+test('Unsubscribe: only the button on the page stops emails, and no reminder or later round goes to that address', () => {
+  const env = fresh();
+  goLive(env);
+  const hiveMail = env.outbox.find((m) => m.to === 'arun_kumar@hive.example');
+  const t = tokenIn(hiveMail);
+  assert.match(hiveMail.htmlBody, new RegExp('[?]t=' + t + '&amp;stop=1"'));
+  assert.equal(env.post({ action: 'load', t }).stopped, false, 'opening the link changes nothing');
+  assert.equal(env.rows('Unsubscribed').length, 0);
+
+  assert.deepEqual(env.post({ action: 'stop', t: 'Lbad' }), { ok: false, error: 'link' });
+  assert.deepEqual(env.post({ action: 'stop', t }), { ok: true });
+  assert.deepEqual(env.post({ action: 'stop', t }), { ok: true }, 'a second tap is fine');
+  const stops = env.rows('Unsubscribed');
+  assert.equal(stops.length, 1, 'listed once');
+  assert.equal(stops[0]['Client email'], 'arun_kumar@hive.example');
+  assert.equal(stops[0].Sites, 'THE HIVE VR, THE HIVE-SILA');
+  assert.equal(stops[0].How, 'Unsubscribe link');
+  assert.equal(stops[0].Test, false);
+  assert.equal(env.post({ action: 'load', t }).stopped, true);
+
+  // No reminder for that address, while the others still get one.
+  const old = new Date(Date.now() - 5 * 86400000);
+  env.rows('Round units').forEach((u, i) => env.setCell('Round units', i, 'Sent', old));
+  env.outbox.length = 0;
+  env.run('tick');
+  const reminders = env.outbox.filter((m) => m.subject.startsWith('Reminder:')).map((m) => m.to).sort();
+  assert.deepEqual(reminders, ['anandh.g@foxconn.example', 'jagadish@divyasree.example']);
+
+  // The next round leaves that address out and says so.
+  env.uiAnswers.alert = 'YES';
+  env.setSetting('Round status', 'Closed');
+  env.uiAnswers.prompt = 'Jan 2027';
+  env.outbox.length = 0;
+  env.run('menuStartRound');
+  assert.match(env.alerts.join('\n'), /2 units are left out because the client unsubscribed/);
+  assert.deepEqual(env.outbox.map((m) => m.to).sort(), ['anandh.g@foxconn.example', 'jagadish@divyasree.example']);
+  assert.ok(!env.rows('Round units').some((u) => u.Round === 'Jan 2027' && u['Client email'] === 'arun_kumar@hive.example'));
+  assert.equal(env.errors.length, 0, env.errors.join('\n'));
+});
+
+test('an address the team types on the Unsubscribed tab is skipped too, even if its emails are already queued', () => {
+  const env = fresh();
+  env.setSetting('Emails per run', 1);
+  goLive(env);
+  const queued = env.rows('Round units').filter((u) => u['Email status'] === 'Queued');
+  assert.ok(queued.length >= 1);
+  const who = queued[0]['Client email'];
+  env.tab('Unsubscribed').appendRow([new Date(), who.toUpperCase(), '', 'Asked by phone', false]);
+  env.setSetting('Emails per run', 20);
+  env.run('tick');
+  const mine = env.rows('Round units').filter((u) => u['Client email'] === who);
+  assert.ok(mine.every((u) => u['Email status'] === 'Unsubscribed'));
+  assert.ok(!env.outbox.some((m) => m.to === who));
+});
+
+test('sample emails also go once to the people in Sample email also to, with their own links', () => {
+  const env = fresh();
+  env.setSetting('Sample email also to', 'maam@example.com, ' + OWNER);
+  env.run('menuSendTest');
+  assert.deepEqual(env.outbox.map((m) => m.to), [OWNER, OWNER, 'maam@example.com', 'maam@example.com']);
+  assert.notEqual(tokenIn(env.outbox[0]), tokenIn(env.outbox[2]), 'each person gets their own links');
+  assert.match(env.alerts.join('\n'), /went to abhi@example\.com, maam@example\.com/);
+  assert.equal(env.rows('Settings').find((r) => r.Setting === 'Sample email also to').Value, '');
+
+  // A Poor rating from the manager opens a test case; the alert goes to the owner, and "Is it fixed?" reaches her.
+  const t = tokenIn(env.outbox[2]);
+  env.post({ action: 'submit', t, answers: [{ code: 'TEST-1', rating: 1 }] });
+  assert.equal(env.outbox[env.outbox.length - 1].to, OWNER);
+  editCase(env, 'C-0001', 'Status', 'Fixed');
+  env.run('tick');
+  const ask = env.outbox[env.outbox.length - 1];
+  assert.equal(ask.to, 'maam@example.com');
+  assert.match(ask.subject, /^\[TEST\] Is it fixed\?/);
+  assert.doesNotMatch(ask.htmlBody, /Unsubscribe/, 'no Unsubscribe on an email about their own issue');
+
+  env.run('menuSendTest');
+  assert.deepEqual(env.outbox.slice(-2).map((m) => m.to), [OWNER, OWNER], 'only once to the others');
+  assert.equal(env.errors.length, 0, env.errors.join('\n'));
 });
 
 test('a fixed case asks the client, reopens on no and closes on yes', () => {

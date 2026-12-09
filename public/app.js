@@ -77,7 +77,15 @@
       confirmNo: 'Thank you for telling us. We have reopened it and our team will call you.',
       already: 'We already have your answer. Thank you.',
       issueClosed: 'This issue is closed. Thank you.',
-      stillWorking: 'Our team is still working on this issue. We will ask you once it is fixed.'
+      stillWorking: 'Our team is still working on this issue. We will ask you once it is fixed.',
+      stopTitle: 'Unsubscribe from feedback emails',
+      stopLine: 'You will no longer receive our feedback emails.',
+      stopService: 'This does not affect your security service in any way.',
+      stopBtn: 'Unsubscribe',
+      feedbackInstead: 'Give feedback instead',
+      stopDoneTitle: 'You have been unsubscribed',
+      stopDone: 'You will not receive any more feedback emails from us. This does not affect your security service.',
+      stopAlready: 'You are already unsubscribed'
     },
     kn: {
       tagline: 'ಗ್ರಾಹಕರ ಪ್ರತಿಕ್ರಿಯೆ',
@@ -156,7 +164,15 @@
       confirmNo: 'ತಿಳಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ಇದನ್ನು ಮತ್ತೆ ತೆರೆದಿದ್ದೇವೆ, ನಮ್ಮ ತಂಡ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ.',
       already: 'ನಿಮ್ಮ ಉತ್ತರ ಈಗಾಗಲೇ ನಮಗೆ ತಲುಪಿದೆ. ಧನ್ಯವಾದಗಳು.',
       issueClosed: 'ಈ ಸಮಸ್ಯೆ ಮುಕ್ತಾಯವಾಗಿದೆ. ಧನ್ಯವಾದಗಳು.',
-      stillWorking: 'ನಮ್ಮ ತಂಡ ಈ ಸಮಸ್ಯೆಯ ಮೇಲೆ ಇನ್ನೂ ಕೆಲಸ ಮಾಡುತ್ತಿದೆ. ಸರಿಯಾದ ನಂತರ ನಿಮ್ಮನ್ನು ಕೇಳುತ್ತೇವೆ.'
+      stillWorking: 'ನಮ್ಮ ತಂಡ ಈ ಸಮಸ್ಯೆಯ ಮೇಲೆ ಇನ್ನೂ ಕೆಲಸ ಮಾಡುತ್ತಿದೆ. ಸರಿಯಾದ ನಂತರ ನಿಮ್ಮನ್ನು ಕೇಳುತ್ತೇವೆ.',
+      stopTitle: 'ಪ್ರತಿಕ್ರಿಯೆ ಇಮೇಲ್‌ಗಳನ್ನು ನಿಲ್ಲಿಸಿ',
+      stopLine: 'ಇನ್ನು ಮುಂದೆ ನಿಮಗೆ ನಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಇಮೇಲ್‌ಗಳು ಬರುವುದಿಲ್ಲ.',
+      stopService: 'ಇದರಿಂದ ನಿಮ್ಮ ಭದ್ರತಾ ಸೇವೆಯ ಮೇಲೆ ಯಾವುದೇ ಪರಿಣಾಮವಿಲ್ಲ.',
+      stopBtn: 'ಇಮೇಲ್‌ಗಳನ್ನು ನಿಲ್ಲಿಸಿ',
+      feedbackInstead: 'ಬದಲಿಗೆ ಪ್ರತಿಕ್ರಿಯೆ ನೀಡಿ',
+      stopDoneTitle: 'ಇಮೇಲ್‌ಗಳನ್ನು ನಿಲ್ಲಿಸಲಾಗಿದೆ',
+      stopDone: 'ಇನ್ನು ಮುಂದೆ ನಿಮಗೆ ನಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಇಮೇಲ್‌ಗಳು ಬರುವುದಿಲ್ಲ. ಇದರಿಂದ ನಿಮ್ಮ ಭದ್ರತಾ ಸೇವೆಯ ಮೇಲೆ ಯಾವುದೇ ಪರಿಣಾಮವಿಲ್ಲ.',
+      stopAlready: 'ಇಮೇಲ್‌ಗಳನ್ನು ಈಗಾಗಲೇ ನಿಲ್ಲಿಸಲಾಗಿದೆ'
     }
   };
 
@@ -189,6 +205,7 @@
     errCode: '',
     msg: '',
     sending: false,
+    justStopped: false,
     low: false
   };
 
@@ -288,7 +305,7 @@
       var r = Number(q.r);
       if (res.units.length === 1 && r >= 1 && r <= 4) S.answers[res.units[0].code].rating = r;
       S.urgent.code = res.units.length ? res.units[0].code : '';
-      go(q.urgent === '1' ? 'urgent' : res.closed ? 'closed' : 'form');
+      go(q.stop === '1' ? 'stop' : q.urgent === '1' ? 'urgent' : res.closed ? 'closed' : 'form');
     });
   } else {
     S.view = 'nolink';
@@ -315,6 +332,8 @@
     else if (v === 'urgentDone') urgentDoneView();
     else if (v === 'confirm') confirmView();
     else if (v === 'confirmDone') confirmDoneView();
+    else if (v === 'stop') stopView();
+    else if (v === 'stopDone') stopDoneView();
     if (focusId) {
       var f = document.getElementById(focusId);
       if (f) f.focus();
@@ -629,6 +648,44 @@
     if (i.urgentPhone) lines.push(el('p', null, [el('a', { href: 'tel:' + digits(i.urgentPhone), text: t('stillCall', { p: i.urgentPhone }) })]));
     var actions = i.closed ? [] : [el('button', { class: 'btn plain', type: 'button', text: t('back'), onclick: function () { go('form'); } })];
     app.appendChild(withTestNote(message('ok', t('urgentSentTitle'), lines, actions, 'done'), i.test));
+  }
+
+  // Unsubscribe: opening the link from the email changes nothing (email scanners open links); only the button does.
+  function stopView() {
+    var i = S.info;
+    if (i.stopped) return stopDoneView();
+    var lines = [t('stopLine'), t('stopService')];
+    if (S.msg) lines.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
+    var actions = [el('button', { class: 'btn', type: 'button', id: 'stopbtn', disabled: S.sending,
+      text: S.sending ? t('sending') : t('stopBtn'), onclick: sendStop })];
+    if (!i.closed) {
+      actions.push(el('button', { class: 'btn plain', type: 'button', text: t('feedbackInstead'), onclick: function () { go('form'); } }));
+    }
+    app.appendChild(withTestNote(message('info', t('stopTitle'), lines, actions), i.test));
+  }
+
+  function sendStop() {
+    S.sending = true;
+    S.msg = '';
+    render();
+    api({ action: 'stop', t: S.t }).then(function (res) {
+      S.sending = false;
+      if (res.ok) {
+        S.justStopped = true;
+        S.info.stopped = true;
+        return go('stopDone');
+      }
+      if (res.error === 'link') { S.errCode = 'link'; return go('error'); }
+      S.msg = errText(res.error);
+      render();
+    });
+  }
+
+  function stopDoneView() {
+    var i = S.info;
+    var lines = [t('stopDone')].concat(i.officePhone ? [t('callOffice', { p: i.officePhone })] : []);
+    app.appendChild(withTestNote(message('ok', S.justStopped ? t('stopDoneTitle') : t('stopAlready'), lines, [], 'done'), i.test));
+    app.appendChild(urgentLine());
   }
 
   function confirmView() {

@@ -8,7 +8,7 @@
  * Clients never see a Google address, and the page works without any Google sign-in.
  */
 
-const ACTIONS = new Set(['load', 'submit', 'urgent', 'confirmLoad', 'confirm']);
+const ACTIONS = new Set(['load', 'submit', 'urgent', 'confirmLoad', 'confirm', 'stop']);
 const MAX_BODY = 16 * 1024;
 
 export default {
