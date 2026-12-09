@@ -1,0 +1,619 @@
+/* Stalwart client feedback page. Plain ES5 so it runs on older phones.
+   Nothing is saved until the client presses a Send button: email security
+   scanners open links, so opening a link must never count as an answer. */
+(function () {
+  'use strict';
+
+  var T = {
+    en: {
+      tagline: 'Security service feedback',
+      loading: 'Loading…',
+      qOne: 'How is our security service at {unit}?',
+      qMany: 'How is our security service at your {n} sites?',
+      lead: 'It takes less than a minute.',
+      rateEach: 'Rate each site. You can skip any site.',
+      answeredBefore: 'You answered before. You can change your answer and send it again.',
+      r4: 'Excellent', r3: 'Good', r2: 'Average', r1: 'Poor',
+      whatAttention: 'What needs attention?',
+      tellMore: 'Tell us more (optional)',
+      addComment: 'Add a comment (optional)',
+      comment: 'Comment (optional)',
+      a_guards: 'Guards and supervisors', a_vacancies: 'Vacancies and overtime', a_incidents: 'Incident handling',
+      a_operations: 'Operations team', a_training: 'Training', a_night: 'Night checks',
+      a_documentation: 'Documentation and reports', a_other: 'Something else',
+      callMe: 'Please call me about this',
+      callOnFile: 'We will call you on the number ending {d}.',
+      otherNumber: 'Use another number',
+      phone: 'Phone number',
+      send: 'Send feedback',
+      sending: 'Sending…',
+      pickRating: 'Please choose a rating first.',
+      badPhone: 'Please enter a phone number we can call, for example 98450 12345.',
+      thanks: 'Thank you!',
+      received: 'Your feedback has reached our team.',
+      sorry: 'We are sorry it is not right. Our team will call you within {h} hours and fix it.',
+      change: 'Change my answer',
+      urgentQ: 'Urgent security issue?',
+      callP: 'Call {p}',
+      or: 'or',
+      reportHere: 'report it here',
+      privacy: 'Your answers are used only to improve our service and are kept for {d} days.',
+      urgentTitle: 'Report an urgent security issue',
+      fastest: 'The fastest way is to call:',
+      callNow: 'Call {p} now',
+      orTell: 'Or tell us here, and we will alert our team at once.',
+      whichSite: 'Which site?',
+      happening: 'What is happening?',
+      callBack: 'Number to call you back',
+      callBackHint: 'Leave blank to use the number ending {d}.',
+      sendNow: 'Send now',
+      describe: 'Please describe the issue.',
+      urgentSent: 'Sent. Our team has been alerted and will call you back.',
+      stillCall: 'If it cannot wait, call {p}.',
+      back: 'Back to feedback',
+      closedTitle: 'This feedback round has closed',
+      closed: 'Thank you. If something needs attention, please tell us.',
+      callOffice: 'Call us on {p}.',
+      badLinkTitle: 'This link is not valid',
+      badLink: 'Please use the link in our latest email.',
+      busy: 'Too many tries. Please wait a few minutes and try again.',
+      server: 'Something went wrong on our side. Please try again in a minute.',
+      offline: 'No internet connection. Please try again.',
+      tryAgain: 'Try again',
+      noLinkTitle: 'Please use your feedback link',
+      noLink: 'Open the link in our email to give feedback.',
+      test: 'Test link: answers are saved as test data.',
+      fixedQ: 'Is the issue at {unit} fixed now?',
+      reported: 'You told us about it on {date}.',
+      yes: 'Yes, it is fixed',
+      no: 'No, not yet',
+      stillWrong: 'What is still not right? (optional)',
+      sendAnswer: 'Send answer',
+      pickAnswer: 'Please choose Yes or No.',
+      confirmYes: 'Thank you for confirming. We have closed this issue.',
+      confirmNo: 'Thank you for telling us. We have reopened it and our team will call you.',
+      already: 'We already have your answer. Thank you.',
+      issueClosed: 'This issue is closed. Thank you.',
+      stillWorking: 'Our team is still working on this issue. We will ask you once it is fixed.'
+    },
+    kn: {
+      tagline: 'ಭದ್ರತಾ ಸೇವೆಯ ಪ್ರತಿಕ್ರಿಯೆ',
+      loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
+      qOne: '{unit} ನಲ್ಲಿ ನಮ್ಮ ಭದ್ರತಾ ಸೇವೆ ಹೇಗಿದೆ?',
+      qMany: 'ನಿಮ್ಮ {n} ಸ್ಥಳಗಳಲ್ಲಿ ನಮ್ಮ ಭದ್ರತಾ ಸೇವೆ ಹೇಗಿದೆ?',
+      lead: 'ಇದಕ್ಕೆ ಒಂದು ನಿಮಿಷಕ್ಕಿಂತ ಕಡಿಮೆ ಸಮಯ ಸಾಕು.',
+      rateEach: 'ಪ್ರತಿ ಸ್ಥಳಕ್ಕೆ ರೇಟಿಂಗ್ ನೀಡಿ. ಯಾವುದೇ ಸ್ಥಳವನ್ನು ಬಿಡಬಹುದು.',
+      answeredBefore: 'ನೀವು ಹಿಂದೆ ಉತ್ತರಿಸಿದ್ದೀರಿ. ಉತ್ತರವನ್ನು ಬದಲಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಬಹುದು.',
+      r4: 'ಅತ್ಯುತ್ತಮ', r3: 'ಉತ್ತಮ', r2: 'ಸಾಧಾರಣ', r1: 'ಕಳಪೆ',
+      whatAttention: 'ಯಾವುದನ್ನು ಸರಿಪಡಿಸಬೇಕು?',
+      tellMore: 'ಇನ್ನಷ್ಟು ತಿಳಿಸಿ (ಐಚ್ಛಿಕ)',
+      addComment: 'ಅಭಿಪ್ರಾಯ ಸೇರಿಸಿ (ಐಚ್ಛಿಕ)',
+      comment: 'ಅಭಿಪ್ರಾಯ (ಐಚ್ಛಿಕ)',
+      a_guards: 'ಗಾರ್ಡ್‌ಗಳು ಮತ್ತು ಮೇಲ್ವಿಚಾರಕರು',
+      a_vacancies: 'ಖಾಲಿ ಹುದ್ದೆಗಳು ಮತ್ತು ಓವರ್‌ಟೈಮ್',
+      a_incidents: 'ಘಟನೆಗಳ ನಿರ್ವಹಣೆ',
+      a_operations: 'ಕಾರ್ಯಾಚರಣೆ ತಂಡ',
+      a_training: 'ತರಬೇತಿ',
+      a_night: 'ರಾತ್ರಿ ತಪಾಸಣೆ',
+      a_documentation: 'ದಾಖಲೆಗಳು ಮತ್ತು ವರದಿಗಳು',
+      a_other: 'ಬೇರೆ ಏನಾದರೂ',
+      callMe: 'ದಯವಿಟ್ಟು ನನಗೆ ಕರೆ ಮಾಡಿ',
+      callOnFile: '{d} ರಲ್ಲಿ ಕೊನೆಗೊಳ್ಳುವ ಸಂಖ್ಯೆಗೆ ನಾವು ಕರೆ ಮಾಡುತ್ತೇವೆ.',
+      otherNumber: 'ಬೇರೆ ಸಂಖ್ಯೆ ನೀಡಿ',
+      phone: 'ಫೋನ್ ಸಂಖ್ಯೆ',
+      send: 'ಪ್ರತಿಕ್ರಿಯೆ ಕಳುಹಿಸಿ',
+      sending: 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…',
+      pickRating: 'ದಯವಿಟ್ಟು ಮೊದಲು ರೇಟಿಂಗ್ ಆಯ್ಕೆಮಾಡಿ.',
+      badPhone: 'ನಾವು ಕರೆ ಮಾಡಬಹುದಾದ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ, ಉದಾಹರಣೆ 98450 12345.',
+      thanks: 'ಧನ್ಯವಾದಗಳು!',
+      received: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ನಮ್ಮ ತಂಡಕ್ಕೆ ತಲುಪಿದೆ.',
+      sorry: 'ತೊಂದರೆಗಾಗಿ ಕ್ಷಮಿಸಿ. ನಮ್ಮ ತಂಡ {h} ಗಂಟೆಗಳ ಒಳಗೆ ನಿಮಗೆ ಕರೆ ಮಾಡಿ ಸರಿಪಡಿಸುತ್ತದೆ.',
+      change: 'ನನ್ನ ಉತ್ತರ ಬದಲಿಸಿ',
+      urgentQ: 'ತುರ್ತು ಭದ್ರತಾ ಸಮಸ್ಯೆಯೇ?',
+      callP: '{p} ಗೆ ಕರೆ ಮಾಡಿ',
+      or: 'ಅಥವಾ',
+      reportHere: 'ಇಲ್ಲಿ ತಿಳಿಸಿ',
+      privacy: 'ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ನಮ್ಮ ಸೇವೆಯನ್ನು ಸುಧಾರಿಸಲು ಮಾತ್ರ ಬಳಸಲಾಗುತ್ತದೆ ಮತ್ತು {d} ದಿನಗಳವರೆಗೆ ಇರಿಸಲಾಗುತ್ತದೆ.',
+      urgentTitle: 'ತುರ್ತು ಭದ್ರತಾ ಸಮಸ್ಯೆಯನ್ನು ತಿಳಿಸಿ',
+      fastest: 'ಅತಿ ವೇಗದ ಮಾರ್ಗ ಕರೆ ಮಾಡುವುದು:',
+      callNow: 'ಈಗಲೇ {p} ಗೆ ಕರೆ ಮಾಡಿ',
+      orTell: 'ಅಥವಾ ಇಲ್ಲಿ ತಿಳಿಸಿ, ನಾವು ತಕ್ಷಣ ನಮ್ಮ ತಂಡಕ್ಕೆ ತಿಳಿಸುತ್ತೇವೆ.',
+      whichSite: 'ಯಾವ ಸ್ಥಳ?',
+      happening: 'ಏನು ನಡೆಯುತ್ತಿದೆ?',
+      callBack: 'ನಿಮಗೆ ಮರಳಿ ಕರೆ ಮಾಡಲು ಸಂಖ್ಯೆ',
+      callBackHint: '{d} ರಲ್ಲಿ ಕೊನೆಗೊಳ್ಳುವ ಸಂಖ್ಯೆ ಬಳಸಲು ಖಾಲಿ ಬಿಡಿ.',
+      sendNow: 'ಈಗಲೇ ಕಳುಹಿಸಿ',
+      describe: 'ದಯವಿಟ್ಟು ಸಮಸ್ಯೆಯನ್ನು ವಿವರಿಸಿ.',
+      urgentSent: 'ಕಳುಹಿಸಲಾಗಿದೆ. ನಮ್ಮ ತಂಡಕ್ಕೆ ತಿಳಿಸಲಾಗಿದೆ, ಅವರು ನಿಮಗೆ ಮರಳಿ ಕರೆ ಮಾಡುತ್ತಾರೆ.',
+      stillCall: 'ಕಾಯಲು ಸಾಧ್ಯವಿಲ್ಲದಿದ್ದರೆ {p} ಗೆ ಕರೆ ಮಾಡಿ.',
+      back: 'ಪ್ರತಿಕ್ರಿಯೆಗೆ ಹಿಂತಿರುಗಿ',
+      closedTitle: 'ಈ ಪ್ರತಿಕ್ರಿಯೆ ಸುತ್ತು ಮುಕ್ತಾಯವಾಗಿದೆ',
+      closed: 'ಧನ್ಯವಾದಗಳು. ಏನಾದರೂ ಗಮನಿಸಬೇಕಿದ್ದರೆ ದಯವಿಟ್ಟು ನಮಗೆ ತಿಳಿಸಿ.',
+      callOffice: '{p} ಗೆ ಕರೆ ಮಾಡಿ.',
+      badLinkTitle: 'ಈ ಲಿಂಕ್ ಮಾನ್ಯವಾಗಿಲ್ಲ',
+      badLink: 'ದಯವಿಟ್ಟು ನಮ್ಮ ಇತ್ತೀಚಿನ ಇಮೇಲ್‌ನಲ್ಲಿರುವ ಲಿಂಕ್ ಬಳಸಿ.',
+      busy: 'ಹಲವು ಬಾರಿ ಪ್ರಯತ್ನಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಕೆಲವು ನಿಮಿಷ ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+      server: 'ಏನೋ ತಪ್ಪಾಗಿದೆ. ದಯವಿಟ್ಟು ಒಂದು ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+      offline: 'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+      tryAgain: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
+      noLinkTitle: 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಲಿಂಕ್ ಬಳಸಿ',
+      noLink: 'ಪ್ರತಿಕ್ರಿಯೆ ನೀಡಲು ನಮ್ಮ ಇಮೇಲ್‌ನಲ್ಲಿರುವ ಲಿಂಕ್ ತೆರೆಯಿರಿ.',
+      test: 'ಪರೀಕ್ಷಾ ಲಿಂಕ್: ಉತ್ತರಗಳನ್ನು ಪರೀಕ್ಷಾ ಮಾಹಿತಿಯಾಗಿ ಉಳಿಸಲಾಗುತ್ತದೆ.',
+      fixedQ: '{unit} ನಲ್ಲಿನ ಸಮಸ್ಯೆ ಈಗ ಸರಿಯಾಗಿದೆಯೇ?',
+      reported: 'ನೀವು {date} ರಂದು ನಮಗೆ ತಿಳಿಸಿದ್ದೀರಿ.',
+      yes: 'ಹೌದು, ಸರಿಯಾಗಿದೆ',
+      no: 'ಇಲ್ಲ, ಇನ್ನೂ ಇಲ್ಲ',
+      stillWrong: 'ಇನ್ನೂ ಏನು ಸರಿಯಾಗಿಲ್ಲ? (ಐಚ್ಛಿಕ)',
+      sendAnswer: 'ಉತ್ತರ ಕಳುಹಿಸಿ',
+      pickAnswer: 'ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಆಯ್ಕೆಮಾಡಿ.',
+      confirmYes: 'ಖಚಿತಪಡಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ಈ ಸಮಸ್ಯೆಯನ್ನು ಮುಕ್ತಾಯಗೊಳಿಸಿದ್ದೇವೆ.',
+      confirmNo: 'ತಿಳಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ಇದನ್ನು ಮತ್ತೆ ತೆರೆದಿದ್ದೇವೆ, ನಮ್ಮ ತಂಡ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ.',
+      already: 'ನಿಮ್ಮ ಉತ್ತರ ಈಗಾಗಲೇ ನಮಗೆ ತಲುಪಿದೆ. ಧನ್ಯವಾದಗಳು.',
+      issueClosed: 'ಈ ಸಮಸ್ಯೆ ಮುಕ್ತಾಯವಾಗಿದೆ. ಧನ್ಯವಾದಗಳು.',
+      stillWorking: 'ನಮ್ಮ ತಂಡ ಈ ಸಮಸ್ಯೆಯ ಮೇಲೆ ಇನ್ನೂ ಕೆಲಸ ಮಾಡುತ್ತಿದೆ. ಸರಿಯಾದ ನಂತರ ನಿಮ್ಮನ್ನು ಕೇಳುತ್ತೇವೆ.'
+    }
+  };
+
+  var AREAS = ['guards', 'vacancies', 'incidents', 'operations', 'training', 'night', 'documentation', 'other'];
+  var FACES = { 4: '😀', 3: '🙂', 2: '😐', 1: '🙁' };
+  var SCORE = { Excellent: 4, Good: 3, Average: 2, Poor: 1 };
+
+  var app = document.getElementById('app');
+  var q = params();
+  var S = {
+    lang: initialLang(),
+    view: 'loading',
+    t: /^L[0-9a-f]{32}$/.test(q.t || '') ? q.t : '',
+    c: /^K[0-9a-f]{32}$/.test(q.c || '') ? q.c : '',
+    info: null,
+    answers: {},
+    callMe: false,
+    otherPhone: false,
+    phone: '',
+    urgent: { code: '', text: '', phone: '' },
+    confirm: { info: null, answer: q.a === 'yes' || q.a === 'no' ? q.a : '', comment: '', result: '' },
+    errCode: '',
+    msg: '',
+    sending: false,
+    low: false
+  };
+
+  // ------------------------------------------------------------------ helpers
+  function params() {
+    var out = {};
+    var s = window.location.search.replace(/^\?/, '');
+    if (!s) return out;
+    s.split('&').forEach(function (pair) {
+      var i = pair.indexOf('=');
+      var k = i < 0 ? pair : pair.slice(0, i);
+      var v = i < 0 ? '' : pair.slice(i + 1);
+      try { out[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { /* ignore a broken pair */ }
+    });
+    return out;
+  }
+  function initialLang() {
+    var saved = '';
+    try { saved = window.localStorage.getItem('lang') || ''; } catch (e) { saved = ''; }
+    return saved === 'kn' ? 'kn' : 'en';
+  }
+  function t(key, vars) {
+    var s = (T[S.lang] && T[S.lang][key]) || T.en[key] || key;
+    return s.replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] !== undefined ? String(vars[k]) : ''; });
+  }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'text') n.textContent = String(v);
+        else if (k === 'class') n.className = v;
+        else if (k === 'value') n.value = v;
+        else if (k === 'checked') n.checked = Boolean(v);
+        else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v);
+        else n.setAttribute(k, v === true ? '' : String(v));
+      });
+    }
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false || c === '') return;
+      n.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+    });
+    return n;
+  }
+  function api(body) {
+    return fetch('/api', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      credentials: 'omit',
+      cache: 'no-store'
+    }).then(function (r) {
+      return r.json();
+    }).then(function (j) {
+      return j && typeof j === 'object' ? j : { ok: false, error: 'server' };
+    }).catch(function () {
+      return { ok: false, error: navigator.onLine === false ? 'offline' : 'server' };
+    });
+  }
+  function errText(code) {
+    if (code === 'busy') return t('busy');
+    if (code === 'offline') return t('offline');
+    if (code === 'phone') return t('badPhone');
+    if (code === 'empty') return t('pickRating');
+    return t('server');
+  }
+  function digits(v) { return String(v || '').replace(/\D/g, ''); }
+  function phoneOk(v) { var d = digits(v); return d.length >= 8 && d.length <= 13; }
+  function go(view) {
+    S.view = view;
+    S.msg = '';
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  // ------------------------------------------------------------------ start
+  document.getElementById('lang').addEventListener('click', function () {
+    S.lang = S.lang === 'kn' ? 'en' : 'kn';
+    try { window.localStorage.setItem('lang', S.lang); } catch (e) { /* private mode */ }
+    render();
+  });
+
+  if (S.c) {
+    api({ action: 'confirmLoad', c: S.c }).then(function (res) {
+      if (!res.ok) { S.errCode = res.error; return go('error'); }
+      S.confirm.info = res;
+      go('confirm');
+    });
+  } else if (S.t) {
+    api({ action: 'load', t: S.t }).then(function (res) {
+      if (!res.ok) { S.errCode = res.error; return go('error'); }
+      S.info = res;
+      res.units.forEach(function (u) {
+        S.answers[u.code] = { rating: SCORE[u.rating] || 0, before: Boolean(SCORE[u.rating]), areas: {}, comment: '', open: false };
+      });
+      var r = Number(q.r);
+      if (res.units.length === 1 && r >= 1 && r <= 4) S.answers[res.units[0].code].rating = r;
+      S.urgent.code = res.units.length ? res.units[0].code : '';
+      go(q.urgent === '1' ? 'urgent' : res.closed ? 'closed' : 'form');
+    });
+  } else {
+    S.view = 'nolink';
+    render();
+  }
+
+  // ------------------------------------------------------------------ views
+  function render() {
+    document.documentElement.lang = S.lang;
+    document.getElementById('tagline').textContent = t('tagline');
+    var btn = document.getElementById('lang');
+    btn.textContent = S.lang === 'kn' ? 'English' : 'ಕನ್ನಡ';
+    btn.setAttribute('lang', S.lang === 'kn' ? 'en' : 'kn');
+    var focusId = document.activeElement && document.activeElement.id;
+    app.textContent = '';
+    var v = S.view;
+    if (v === 'loading') app.appendChild(el('p', { class: 'loading', text: t('loading') }));
+    else if (v === 'nolink') app.appendChild(message(t('noLinkTitle'), [t('noLink')]));
+    else if (v === 'error') app.appendChild(errorView());
+    else if (v === 'closed') closedView();
+    else if (v === 'form') formView();
+    else if (v === 'thanks') thanksView();
+    else if (v === 'urgent') urgentView();
+    else if (v === 'urgentDone') urgentDoneView();
+    else if (v === 'confirm') confirmView();
+    else if (v === 'confirmDone') confirmDoneView();
+    if (focusId) {
+      var f = document.getElementById(focusId);
+      if (f) f.focus();
+    }
+  }
+
+  function message(title, lines, extra) {
+    return el('div', { class: 'card' }, [el('h1', { text: title })].concat(lines.map(function (l) {
+      return el('p', { text: l });
+    })).concat(extra || []));
+  }
+
+  function errorView() {
+    if (S.errCode === 'link') return message(t('badLinkTitle'), [t('badLink')]);
+    return message(errText(S.errCode), [], [
+      el('button', { class: 'btn', type: 'button', text: t('tryAgain'), onclick: function () { window.location.reload(); } })
+    ]);
+  }
+
+  function add(node) {
+    if (node) app.appendChild(node);
+  }
+
+  function testNote() {
+    return S.info && S.info.test ? el('p', { class: 'note', text: t('test') }) : null;
+  }
+
+  function footer() {
+    var i = S.info || {};
+    return el('div', { class: 'foot' }, [
+      el('p', null, [
+        t('urgentQ') + ' ',
+        i.urgentPhone ? el('a', { href: 'tel:' + digits(i.urgentPhone), text: t('callP', { p: i.urgentPhone }) }) : null,
+        i.urgentPhone ? ' ' + t('or') + ' ' : '',
+        el('button', { class: 'link', type: 'button', text: t('reportHere'), onclick: function () { go('urgent'); } })
+      ]),
+      el('p', { text: t('privacy', { d: i.keepDays || 90 }) })
+    ]);
+  }
+
+  function closedView() {
+    var i = S.info;
+    add(testNote());
+    app.appendChild(message(t('closedTitle'), [t('closed')].concat(i.officePhone ? [t('callOffice', { p: i.officePhone })] : [])));
+    app.appendChild(footer());
+  }
+
+  function formView() {
+    var i = S.info;
+    var single = i.units.length === 1;
+    var any = false;
+    var before = false;
+    add(testNote());
+    app.appendChild(el('h1', { text: single ? t('qOne', { unit: i.units[0].name }) : t('qMany', { n: i.units.length }) }));
+    app.appendChild(el('p', { class: 'lead', text: t('lead') + (single ? '' : ' ' + t('rateEach')) }));
+    i.units.forEach(function (u, idx) {
+      var a = S.answers[u.code];
+      if (a.rating) any = true;
+      if (a.before) before = true;
+      app.appendChild(unitCard(u, idx, a, single));
+    });
+    if (before) app.insertBefore(el('p', { class: 'note', text: t('answeredBefore') }), app.children[1] || null);
+    app.appendChild(callCard());
+    if (S.msg) app.appendChild(el('div', { class: 'error', role: 'alert', text: S.msg }));
+    app.appendChild(el('button', {
+      class: 'btn', type: 'button', id: 'send', disabled: !any || S.sending,
+      text: S.sending ? t('sending') : t('send'), onclick: submit
+    }));
+    app.appendChild(footer());
+  }
+
+  function unitCard(u, idx, a, single) {
+    var name = 'rate' + idx;
+    var faces = el('div', { class: 'faces' }, [4, 3, 2, 1].map(function (r) {
+      var id = name + '-' + r;
+      return el('div', { class: 'face' }, [
+        el('input', {
+          type: 'radio', name: name, id: id, value: r, checked: a.rating === r,
+          onchange: function () { a.rating = r; S.msg = ''; render(); }
+        }),
+        el('label', { for: id }, [el('span', { class: 'e', 'aria-hidden': 'true', text: FACES[r] }), t('r' + r)])
+      ]);
+    }));
+    var kids = [el('fieldset', null, [
+      el('legend', { text: u.name, class: single ? 'vh' : '' }),
+      faces
+    ])];
+    if (a.rating && a.rating <= 2) {
+      kids.push(el('div', { class: 'more' }, [
+        el('h3', { text: t('whatAttention') }),
+        el('div', { class: 'areas' }, AREAS.map(function (k) {
+          var id = 'area' + idx + '-' + k;
+          return el('div', { class: 'chip' }, [
+            el('input', {
+              type: 'checkbox', id: id, checked: Boolean(a.areas[k]),
+              onchange: function (e) { if (e.target.checked) a.areas[k] = true; else delete a.areas[k]; }
+            }),
+            el('label', { for: id, text: t('a_' + k) })
+          ]);
+        })),
+        commentField(idx, a, t('tellMore'))
+      ]));
+    } else if (a.rating) {
+      kids.push(el('div', { class: 'more' }, [a.open || a.comment ? commentField(idx, a, t('comment')) :
+        el('button', { class: 'link', type: 'button', text: t('addComment'), onclick: function () { a.open = true; render(); } })]));
+    }
+    return el('div', { class: 'card' }, kids);
+  }
+
+  function commentField(idx, a, label) {
+    var id = 'comment' + idx;
+    return el('div', { class: 'field' }, [
+      el('label', { for: id, text: label }),
+      el('textarea', { id: id, maxlength: '1000', value: a.comment, oninput: function (e) { a.comment = e.target.value; } })
+    ]);
+  }
+
+  function callCard() {
+    var i = S.info;
+    var kids = [el('label', { class: 'check' }, [
+      el('input', { type: 'checkbox', id: 'callme', checked: S.callMe, onchange: function (e) { S.callMe = e.target.checked; render(); } }),
+      el('span', { text: t('callMe') })
+    ])];
+    if (S.callMe) {
+      if (i.phoneOnFile && !S.otherPhone) {
+        kids.push(el('p', { class: 'hint' }, [
+          t('callOnFile', { d: i.phoneOnFile }) + ' ',
+          el('button', { class: 'link', type: 'button', text: t('otherNumber'), onclick: function () { S.otherPhone = true; render(); } })
+        ]));
+      } else {
+        kids.push(el('div', { class: 'field' }, [
+          el('label', { for: 'phone', text: t('phone') }),
+          el('input', {
+            type: 'tel', id: 'phone', inputmode: 'tel', autocomplete: 'tel', maxlength: '20', value: S.phone,
+            oninput: function (e) { S.phone = e.target.value; }
+          })
+        ]));
+      }
+    }
+    return el('div', { class: 'card' }, kids);
+  }
+
+  function submit() {
+    var i = S.info;
+    var answers = [];
+    var low = false;
+    i.units.forEach(function (u) {
+      var a = S.answers[u.code];
+      if (!a.rating) return;
+      if (a.rating <= 2) low = true;
+      answers.push({
+        code: u.code,
+        rating: a.rating,
+        areas: a.rating <= 2 ? AREAS.filter(function (k) { return a.areas[k]; }) : [],
+        comment: String(a.comment || '').trim()
+      });
+    });
+    if (!answers.length) { S.msg = t('pickRating'); return render(); }
+    var phone = '';
+    if (S.callMe && (S.otherPhone || !i.phoneOnFile)) {
+      if (!phoneOk(S.phone)) { S.msg = t('badPhone'); return render(); }
+      phone = digits(S.phone);
+    }
+    S.sending = true;
+    S.msg = '';
+    render();
+    api({ action: 'submit', t: S.t, answers: answers, callMe: S.callMe, phone: phone }).then(function (res) {
+      S.sending = false;
+      if (res.ok) {
+        S.low = low || S.callMe;
+        answers.forEach(function (x) { S.answers[x.code].before = true; });
+        return go('thanks');
+      }
+      if (res.error === 'closed') return go('closed');
+      if (res.error === 'link') { S.errCode = 'link'; return go('error'); }
+      S.msg = errText(res.error);
+      render();
+    });
+  }
+
+  function thanksView() {
+    var i = S.info;
+    add(testNote());
+    app.appendChild(el('div', { class: 'card done' }, [
+      el('div', { class: 'big', 'aria-hidden': 'true', text: S.low ? '🙏' : '✅' }),
+      el('h1', { text: t('thanks') }),
+      el('p', { text: S.low ? t('sorry', { h: i.caseHours || 48 }) : t('received') }),
+      el('button', { class: 'btn plain', type: 'button', text: t('change'), onclick: function () { go('form'); } })
+    ]));
+    app.appendChild(footer());
+  }
+
+  function urgentView() {
+    var i = S.info;
+    var u = S.urgent;
+    add(testNote());
+    app.appendChild(el('h1', { text: t('urgentTitle') }));
+    if (i.urgentPhone) {
+      app.appendChild(el('div', { class: 'card' }, [
+        el('p', { text: t('fastest') }),
+        el('a', { class: 'btn call', href: 'tel:' + digits(i.urgentPhone), text: t('callNow', { p: i.urgentPhone }) })
+      ]));
+    }
+    var kids = [el('p', { text: t('orTell') })];
+    if (i.units.length > 1) {
+      kids.push(el('div', { class: 'field' }, [
+        el('label', { for: 'usite', text: t('whichSite') }),
+        el('select', { id: 'usite', onchange: function (e) { u.code = e.target.value; } }, i.units.map(function (x) {
+          var o = el('option', { value: x.code, text: x.name });
+          if (x.code === u.code) o.selected = true;
+          return o;
+        }))
+      ]));
+    }
+    kids.push(el('div', { class: 'field' }, [
+      el('label', { for: 'utext', text: t('happening') }),
+      el('textarea', { id: 'utext', maxlength: '1000', value: u.text, oninput: function (e) { u.text = e.target.value; } })
+    ]));
+    kids.push(el('div', { class: 'field' }, [
+      el('label', { for: 'uphone', text: t('callBack') }),
+      el('input', { type: 'tel', id: 'uphone', inputmode: 'tel', autocomplete: 'tel', maxlength: '20', value: u.phone,
+        oninput: function (e) { u.phone = e.target.value; } }),
+      i.phoneOnFile ? el('p', { class: 'hint', text: t('callBackHint', { d: i.phoneOnFile }) }) : null
+    ]));
+    if (S.msg) kids.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
+    kids.push(el('button', { class: 'btn', type: 'button', id: 'usend', disabled: S.sending,
+      text: S.sending ? t('sending') : t('sendNow'), onclick: sendUrgent }));
+    app.appendChild(el('div', { class: 'card' }, kids));
+    if (!i.closed) app.appendChild(el('p', null, [el('button', { class: 'link', type: 'button', text: t('back'), onclick: function () { go('form'); } })]));
+  }
+
+  function sendUrgent() {
+    var i = S.info;
+    var u = S.urgent;
+    if (!String(u.text).trim()) { S.msg = t('describe'); return render(); }
+    if (digits(u.phone) && !phoneOk(u.phone)) { S.msg = t('badPhone'); return render(); }
+    if (!digits(u.phone) && !i.phoneOnFile) { S.msg = t('badPhone'); return render(); }
+    S.sending = true;
+    S.msg = '';
+    render();
+    api({ action: 'urgent', t: S.t, code: u.code, text: String(u.text).trim(), phone: digits(u.phone) }).then(function (res) {
+      S.sending = false;
+      if (res.ok) return go('urgentDone');
+      if (res.error === 'link') { S.errCode = 'link'; return go('error'); }
+      S.msg = errText(res.error);
+      render();
+    });
+  }
+
+  function urgentDoneView() {
+    var i = S.info;
+    add(testNote());
+    app.appendChild(el('div', { class: 'card done' }, [
+      el('div', { class: 'big', 'aria-hidden': 'true', text: '✅' }),
+      el('h1', { text: t('urgentSent') }),
+      i.urgentPhone ? el('p', null, [el('a', { href: 'tel:' + digits(i.urgentPhone), text: t('stillCall', { p: i.urgentPhone }) })]) : null,
+      i.closed ? null : el('button', { class: 'btn plain', type: 'button', text: t('back'), onclick: function () { go('form'); } })
+    ]));
+  }
+
+  function confirmView() {
+    var c = S.confirm;
+    var info = c.info;
+    if (!info.canAnswer) {
+      var line = info.answered ? t('already') : info.status === 'Closed' ? t('issueClosed') : t('stillWorking');
+      app.appendChild(message(info.unit, [line].concat(info.officePhone ? [t('callOffice', { p: info.officePhone })] : [])));
+      return;
+    }
+    app.appendChild(el('h1', { text: t('fixedQ', { unit: info.unit }) }));
+    if (info.opened) app.appendChild(el('p', { class: 'lead', text: t('reported', { date: info.opened }) }));
+    var kids = [el('div', { class: 'two', role: 'group' }, [
+      el('button', { class: 'btn' + (c.answer === 'yes' ? '' : ' plain'), type: 'button', id: 'cyes', 'aria-pressed': String(c.answer === 'yes'),
+        text: t('yes'), onclick: function () { c.answer = 'yes'; S.msg = ''; render(); } }),
+      el('button', { class: 'btn' + (c.answer === 'no' ? '' : ' plain'), type: 'button', id: 'cno', 'aria-pressed': String(c.answer === 'no'),
+        text: t('no'), onclick: function () { c.answer = 'no'; S.msg = ''; render(); } })
+    ])];
+    if (c.answer === 'no') {
+      kids.push(el('div', { class: 'field' }, [
+        el('label', { for: 'cnote', text: t('stillWrong') }),
+        el('textarea', { id: 'cnote', maxlength: '500', value: c.comment, oninput: function (e) { c.comment = e.target.value; } })
+      ]));
+    }
+    if (S.msg) kids.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
+    kids.push(el('button', { class: 'btn', type: 'button', id: 'csend', disabled: !c.answer || S.sending,
+      text: S.sending ? t('sending') : t('sendAnswer'), onclick: sendConfirm }));
+    app.appendChild(el('div', { class: 'card' }, kids));
+  }
+
+  function sendConfirm() {
+    var c = S.confirm;
+    if (!c.answer) { S.msg = t('pickAnswer'); return render(); }
+    S.sending = true;
+    S.msg = '';
+    render();
+    api({ action: 'confirm', c: S.c, answer: c.answer, comment: String(c.comment || '').trim() }).then(function (res) {
+      S.sending = false;
+      if (res.ok) {
+        c.result = res.already ? 'already' : res.answer;
+        return go('confirmDone');
+      }
+      if (res.error === 'link') { S.errCode = 'link'; return go('error'); }
+      S.msg = errText(res.error);
+      render();
+    });
+  }
+
+  function confirmDoneView() {
+    var c = S.confirm;
+    var text = c.result === 'yes' ? t('confirmYes') : c.result === 'no' ? t('confirmNo') : t('already');
+    app.appendChild(el('div', { class: 'card done' }, [
+      el('div', { class: 'big', 'aria-hidden': 'true', text: c.result === 'no' ? '🙏' : '✅' }),
+      el('h1', { text: t('thanks') }),
+      el('p', { text: text })
+    ]));
+  }
+})();

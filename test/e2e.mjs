@@ -1,0 +1,206 @@
+// End-to-end run on this machine: the real Code.gs (in the Apps Script stand-in),
+// the real Worker under `wrangler dev`, and Chrome clicking through the pages.
+// Usage: node test/e2e.mjs [outDir]   (needs playwright and Chrome installed)
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { sampleEnv, dashboardHtml, OWNER } from './sample-data.mjs';
+
+const out = path.resolve(process.argv[2] || '/tmp/e2e');
+fs.mkdirSync(out, { recursive: true });
+const require = createRequire(import.meta.url);
+const { chromium } = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+const GAS_PORT = 9100;
+const WORKER = 'http://127.0.0.1:8787';
+const check = (ok, what) => { if (!ok) throw new Error('FAILED: ' + what); console.log('ok  ' + what); };
+
+// 1. Test mode with three dummy clients, as abhi will run it.
+const env = sampleEnv({ test: true });
+env.setSetting('Form link', WORKER);
+env.run('menuCloseRound');
+env.outbox.length = 0;
+env.uiAnswers.prompt = 'Test run 1';
+env.run('menuStartRound');
+check(env.outbox.length === 2 && env.outbox.every((m) => /^dummy[12]@example\.org$/.test(m.to)), 'test round emails go only to the dummy addresses');
+
+// 2. Apps Script stand-in: POST /exec answers with a redirect, like Google does.
+const pending = new Map();
+let calls = 0;
+const gas = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (req.method === 'POST' && u.pathname === '/exec') {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      calls++;
+      const result = env.run('doPost', { postData: { contents: body } }).getContent();
+      const id = String(calls);
+      pending.set(id, result);
+      res.writeHead(302, { location: `http://127.0.0.1:${GAS_PORT}/echo?k=${id}` });
+      res.end();
+    });
+    return;
+  }
+  if (req.method === 'GET' && u.pathname === '/echo' && pending.has(u.searchParams.get('k'))) {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(pending.get(u.searchParams.get('k')));
+    return;
+  }
+  res.writeHead(404);
+  res.end();
+});
+await new Promise((r) => gas.listen(GAS_PORT, '127.0.0.1', r));
+
+// 3. The real Worker.
+const wr = spawn(path.join('node_modules', '.bin', 'wrangler'), ['dev', '--ip', '127.0.0.1', '--port', '8787',
+  '--var', `APPS_SCRIPT_URL:http://127.0.0.1:${GAS_PORT}/exec`, '--log-level', 'warn'], {
+  stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, detached: true,
+});
+let wrLog = '';
+wr.stdout.on('data', (d) => { wrLog += d; });
+wr.stderr.on('data', (d) => { wrLog += d; });
+for (let i = 0; i < 120; i++) {
+  try { const r = await fetch(WORKER + '/health'); if (r.ok) break; } catch { /* not up yet */ }
+  await new Promise((r) => setTimeout(r, 500));
+}
+const health = await (await fetch(WORKER + '/health')).json();
+check(health.configured === true, 'worker is up and pointed at the script');
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const errors = [];
+async function page() {
+  const ctx = await browser.newContext(phone);
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  return p;
+}
+const shot = (p, name, full = true) => p.screenshot({ path: path.join(out, name), fullPage: full });
+const linkOf = (mail) => /href="([^"]+\?t=L[0-9a-f]{32})/.exec(mail.htmlBody)[1].replace(/&amp;/g, '&');
+
+try {
+  // Emails as the client sees them.
+  const single = env.outbox.find((m) => m.to === 'dummy1@example.org');
+  const multi = env.outbox.find((m) => m.to === 'dummy2@example.org');
+  for (const [m, name] of [[single, 'email-single.png'], [multi, 'email-multi.png']]) {
+    const p = await page();
+    await p.setContent(`<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0;font-family:Arial,sans-serif;background:#fff">
+      <div style="padding:14px 16px;border-bottom:1px solid #e0e0e0;font-size:14px;color:#444">
+      <div style="font-size:18px;color:#111;margin-bottom:8px"></div><div class="from"></div><div class="to"></div></div>
+      <div style="padding:6px 16px 20px" id="body"></div></body>`);
+    await p.evaluate(({ subject, to, html }) => {
+      document.querySelector('div div').textContent = subject;
+      document.querySelector('.from').textContent = 'From: Stalwart Client Feedback <your work Gmail>';
+      document.querySelector('.to').textContent = 'To: ' + to;
+      document.getElementById('body').innerHTML = html;
+    }, { subject: m.subject, to: m.to, html: m.htmlBody });
+    await shot(p, name);
+  }
+
+  // Single site: the client taps Excellent in the email, then changes to Poor.
+  let p = await page();
+  await p.goto(linkOf(single).replace(/&r=\d$/, '') + '&r=4');
+  await p.waitForSelector('h1');
+  check(await p.isChecked('#rate0-4'), 'the face tapped in the email is preselected');
+  check(env.rows('Responses').length === 0, 'opening the link saves nothing (safe from email scanners)');
+  await shot(p, 'page-1-opened.png');
+  await p.click('label[for="rate0-1"]');
+  await p.click('label[for="area0-night"]');
+  await p.click('label[for="area0-guards"]');
+  await p.fill('#comment0', 'Night guard was not at the gate at 2 am.');
+  await p.click('#callme');
+  await p.waitForSelector('#phone');
+  await p.fill('#phone', '98450 12345');
+  await shot(p, 'page-2-poor.png');
+  await p.click('#send');
+  await p.waitForSelector('.done');
+  await shot(p, 'page-3-thanks.png');
+  const resp = env.rows('Responses');
+  check(resp.length === 1 && resp[0].Rating === 'Poor' && resp[0].Areas === 'Guards and supervisors, Night checks', 'the answer is saved with its areas');
+  const cases = env.rows('Cases');
+  check(cases.length === 1 && cases[0].Type === 'Poor rating' && cases[0]['Client phone'] === '9845012345', 'a case opens with the call-back number');
+  check(env.outbox.some((m) => m.to === OWNER && /^\[TEST\] \[Poor rating\] Demo site A/.test(m.subject)), 'the case alert goes to the owner');
+
+  // Kannada.
+  await p.click('.btn.plain');
+  await p.click('#lang');
+  await p.waitForSelector('html[lang="kn"]');
+  await shot(p, 'page-4-kannada.png');
+  await p.click('#lang');
+
+  // Several sites in one email.
+  p = await page();
+  await p.goto(linkOf(multi));
+  await p.waitForSelector('legend');
+  check((await p.locator('legend').count()) === 2, 'one email covers both of that client\'s sites');
+  await p.click('label[for="rate0-3"]');
+  await p.click('label[for="rate1-4"]');
+  await shot(p, 'page-5-two-sites.png');
+  await p.click('#send');
+  await p.waitForSelector('.done');
+  check(env.rows('Round units').filter((u) => u.Answered).length === 3, 'all three test sites show as answered');
+
+  // Urgent report.
+  p = await page();
+  await p.goto(linkOf(multi) + '&urgent=1');
+  await p.waitForSelector('#utext');
+  await p.fill('#utext', 'Main gate barrier broken, guard alone at night.');
+  await p.fill('#uphone', '98450 54321');
+  await shot(p, 'page-6-urgent.png');
+  await p.click('#usend');
+  await p.waitForSelector('.done');
+  check(env.rows('Cases').some((c) => c.Type === 'Urgent'), 'the urgent report opens an urgent case');
+  check(env.outbox.some((m) => /\[URGENT\]/.test(m.subject) && m.to === OWNER), 'the urgent alert goes out at once');
+
+  // The case is fixed, the client is asked, says not yet.
+  const sh = env.tab('Cases');
+  const head = sh.data[0].map((h) => sh.cell(h));
+  const col = head.indexOf('Status') + 1;
+  sh.set(2, col, 'Fixed');
+  env.run('onEdit', { range: sh.getRange(2, col), oldValue: 'Open', value: 'Fixed' });
+  env.run('tick');
+  const ask = env.outbox.find((m) => /Is it fixed\?/.test(m.subject));
+  check(ask && ask.to === 'dummy1@example.org', 'the fix check goes to the client (dummy address)');
+  const confirmLink = /href="([^"]+\?c=K[0-9a-f]{32})&amp;a=no"/.exec(ask.htmlBody)[1];
+  p = await page();
+  await p.goto(confirmLink + '&a=no');
+  await p.waitForSelector('#csend');
+  check(env.rows('Cases')[0].Status === 'Fixed', 'opening the fix check saves nothing');
+  await p.fill('#cnote', 'Same guard again last night.');
+  await shot(p, 'page-7-fix-check.png');
+  await p.click('#csend');
+  await p.waitForSelector('.done');
+  check(env.rows('Cases')[0].Status === 'Reopened', 'a No reopens the case and escalates it');
+
+  // Bad link.
+  p = await page();
+  await p.goto(WORKER + '/?t=L' + '0'.repeat(32));
+  await p.waitForSelector('h1');
+  check(/not valid/.test(await p.textContent('h1')), 'a wrong link shows a clear message');
+
+  // Dashboard after all this, in test mode.
+  fs.writeFileSync(path.join(out, 'dashboard-test.html'), dashboardHtml(env));
+  p = await page();
+  await p.goto('file://' + path.join(out, 'dashboard-test.html'));
+  await p.waitForSelector('.hero-num');
+  await shot(p, 'dashboard-test-phone.png');
+
+  // The API refuses what it should.
+  const bad = await fetch(WORKER + '/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'setup' }) });
+  check(bad.status === 400, 'the worker passes only the five page actions');
+  const get = await fetch(WORKER + '/api');
+  check(get.status === 405, 'the API takes POST only');
+  const hdr = await fetch(WORKER + '/');
+  check(/frame-ancestors 'none'/.test(hdr.headers.get('content-security-policy') || ''), 'the page sends its security headers');
+  check(errors.length === 0, 'no errors in the browser console' + (errors.length ? ': ' + errors.join(' | ') : ''));
+} finally {
+  await browser.close();
+  try { process.kill(-wr.pid, 'SIGTERM'); } catch { /* already gone */ }
+  gas.close();
+  if (process.exitCode) console.log(wrLog);
+}
+console.log('screenshots in ' + out);
+process.exit(process.exitCode || 0);

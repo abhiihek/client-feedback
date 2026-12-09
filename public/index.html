@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>Stalwart client feedback</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --navy: #1b4f72; --navy-soft: #e8f0f7; --ink: #1f2933; --ink-2: #52606d; --line: #d9e2ec;
+    --bg: #f4f6f8; --card: #ffffff; --error: #b3261e; --error-bg: #fdecea; --ok: #1e7b34; --warn-bg: #fff4d6;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Kannada", "Noto Sans", sans-serif;
+  }
+  a { color: var(--navy); }
+  .brand { background: var(--navy); color: #fff; }
+  .brand .in { max-width: 560px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+  .brand .name { flex: 1; line-height: 1.25; }
+  .brand .name b { display: block; font-size: 16px; }
+  .brand .name span { font-size: 13px; opacity: 0.85; }
+  .lang {
+    font: inherit; font-size: 14px; color: #fff; background: transparent; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 999px; padding: 4px 12px; min-height: 34px;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 22px; line-height: 1.3; margin: 6px 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  p { margin: 8px 0; }
+  .lead { color: var(--ink-2); margin-top: 0; }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; margin: 12px 0; box-shadow: 0 1px 2px rgba(16, 42, 67, 0.08), 0 0 0 1px var(--line); }
+  .note { background: var(--warn-bg); border-radius: 10px; padding: 8px 12px; font-size: 14px; margin: 0 0 8px; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { font-weight: 600; font-size: 17px; padding: 0; margin-bottom: 10px; }
+  .faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 360px) { .faces { grid-template-columns: repeat(2, 1fr); } }
+  .face { position: relative; }
+  .face input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .face label {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px;
+    border: 2px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; text-align: center; padding: 6px 2px;
+    font-size: 14px; font-weight: 600; color: var(--ink); -webkit-tap-highlight-color: transparent;
+  }
+  .face label .e { font-size: 30px; line-height: 1.1; }
+  .face input:checked + label { border-color: var(--navy); background: var(--navy-soft); box-shadow: 0 0 0 1px var(--navy) inset; }
+  .face input:focus-visible + label { outline: 3px solid #7fb2dd; outline-offset: 2px; }
+  .more { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .more h3 { font-size: 15px; margin: 0 0 8px; }
+  .areas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { position: relative; }
+  .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .chip label {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: #fff; font-size: 14px; cursor: pointer;
+  }
+  .chip input:checked + label { border-color: var(--navy); background: var(--navy-soft); font-weight: 600; }
+  .chip input:checked + label::before { content: "\2713"; }
+  .chip input:focus-visible + label { outline: 3px solid #7fb2dd; outline-offset: 2px; }
+  textarea, input[type="tel"], select {
+    width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid #9fb3c8; border-radius: 10px; padding: 10px 12px;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  .field { margin-top: 12px; }
+  .field > label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; cursor: pointer; }
+  .check input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--navy); flex: none; }
+  .hint { font-size: 14px; color: var(--ink-2); }
+  .link { font: inherit; color: var(--navy); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+  .btn {
+    display: block; width: 100%; font: inherit; font-size: 17px; font-weight: 700; color: #fff; background: var(--navy);
+    border: 0; border-radius: 12px; padding: 14px 16px; margin-top: 16px; cursor: pointer; min-height: 52px; text-align: center; text-decoration: none;
+  }
+  .btn[disabled] { opacity: 0.55; cursor: default; }
+  .btn.plain { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
+  .btn.call { background: #b3261e; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .two .btn { margin-top: 0; }
+  .error { background: var(--error-bg); color: var(--error); border-radius: 10px; padding: 10px 12px; margin-top: 12px; font-weight: 600; }
+  .done { text-align: center; padding: 26px 16px; }
+  .done .big { font-size: 46px; line-height: 1; }
+  .foot { font-size: 14px; color: var(--ink-2); margin-top: 18px; }
+  .foot p { margin: 6px 0; }
+  .loading { color: var(--ink-2); text-align: center; padding: 40px 0; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="brand">
+  <div class="in">
+    <div class="name"><b>Stalwart People Services</b><span id="tagline">Security service feedback</span></div>
+    <button id="lang" class="lang" type="button" lang="kn">ಕನ್ನಡ</button>
+  </div>
+</header>
+<main id="app" aria-live="polite">
+  <p class="loading">Loading…</p>
+</main>
+<noscript><main><p>Please turn on JavaScript to give feedback, or simply reply to our email.</p></main></noscript>
+<script src="/app.js"></script>
+</body>
+</html>

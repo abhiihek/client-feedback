@@ -1,0 +1,15 @@
+{
+  "name": "client-feedback",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Client feedback and service recovery, Bengaluru Z1 pilot",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}

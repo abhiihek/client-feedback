@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base target="_blank">
+<title>Client feedback dashboard</title>
+<style>
+  /* Colours: chart chrome and status from the reference palette; the rating scale is a
+     blue/red diverging scale, validated for colour-blind separation in light and dark. */
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --text: #191919; --text-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11, 11, 11, 0.10); --hover: rgba(11, 11, 11, 0.04);
+    --link: #0b57d0; --accent: #257de0; --track: #cce3fd;
+    --good: #0aac23; --good-text: #006c10; --warning: #fbb315; --critical: #dc3c3d;
+    --r4: #1b64be; --r3: #84b9f3; --r2: #f29c9c; --r1: #cf3536;
+    --r4-ink: #ffffff; --r3-ink: #0b0b0b; --r2-ink: #0b0b0b; --r1-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --text: #efefef; --text-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --ring: rgba(255, 255, 255, 0.10); --hover: rgba(255, 255, 255, 0.05);
+      --link: #a8c7fa; --accent: #338ced; --track: #0e3d7e;
+      --good-text: #53c556;
+      --r4: #84b9f3; --r3: #2370cd; --r2: #b8302f; --r1: #f29c9c;
+      --r4-ink: #0b0b0b; --r3-ink: #ffffff; --r2-ink: #ffffff; --r1-ink: #0b0b0b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--page); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--link); text-underline-offset: 2px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: 16px; margin: 0; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 16px 14px 40px; }
+  .muted { color: var(--text-2); }
+  .small { font-size: 13px; }
+
+  .top { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; justify-content: space-between; margin-bottom: 14px; }
+  .top .sub { margin: 2px 0 0; color: var(--text-2); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 14px; }
+  .meta select {
+    font: inherit; font-weight: 600; color: var(--text); background: var(--surface);
+    border: 1px solid var(--axis); border-radius: 8px; padding: 5px 8px; margin-left: 4px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--axis); font-size: 13px; white-space: nowrap;
+  }
+  .ic { flex: none; vertical-align: -3px; }
+
+  .banner {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; margin-bottom: 14px;
+    background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--ring), inset 4px 0 0 var(--warning);
+  }
+
+  .card { background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--ring); padding: 16px; min-width: 0; }
+  .card-head { display: flex; gap: 8px 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+  .card-head .hint { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
+  .btn {
+    font: inherit; font-size: 13px; color: var(--text); background: transparent; cursor: pointer;
+    border: 1px solid var(--axis); border-radius: 8px; padding: 3px 10px;
+  }
+  .btn:hover { background: var(--hover); }
+  .stack { display: grid; gap: 12px; margin-bottom: 12px; }
+  .cols { display: grid; gap: 12px; margin-bottom: 12px; grid-template-columns: 1fr; }
+  @media (min-width: 820px) { .cols { grid-template-columns: 1fr 1fr; } }
+
+  /* Headline numbers */
+  .kpis { display: grid; gap: 12px; margin-bottom: 12px; grid-template-columns: 1fr 1fr; }
+  .kpis .hero { grid-column: 1 / -1; }
+  @media (min-width: 900px) { .kpis { grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr; } .kpis .hero { grid-column: auto; } }
+  .label { font-size: 13px; color: var(--text-2); }
+  .hero-num { font-size: 56px; font-weight: 600; line-height: 1.05; margin: 4px 0 10px; letter-spacing: -0.02em; }
+  .value { font-size: 30px; font-weight: 600; line-height: 1.15; margin: 4px 0 4px; }
+  .line { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: var(--text); margin-top: 4px; }
+  .line.muted { color: var(--text-2); }
+
+  .meter { position: relative; height: 10px; border-radius: 5px; background: var(--track); }
+  .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--accent); }
+  .meter .target { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; }
+  .scale { position: relative; height: 18px; font-size: 12px; color: var(--text-2); margin: 4px 0 6px; }
+  .scale span { position: absolute; top: 0; white-space: nowrap; }
+  .scale .tmark { transform: translateX(-50%); color: var(--text); }
+
+  /* Rating split: one tall segmented bar */
+  .seg { display: flex; gap: 2px; height: 28px; margin: 4px 0 10px; }
+  .blk { min-width: 3px; border-radius: 4px; display: flex; align-items: center; padding: 0 8px; font-size: 13px; font-weight: 600; overflow: visible; cursor: default; outline-offset: 2px; }
+  .blk:hover { filter: brightness(1.08); }
+  .blk span.off { visibility: hidden; }
+  .r4 { background: var(--r4); color: var(--r4-ink); }
+  .r3 { background: var(--r3); color: var(--r3-ink); }
+  .r2 { background: var(--r2); color: var(--r2-ink); }
+  .r1 { background: var(--r1); color: var(--r1-ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 0 0 8px; font-size: 13px; color: var(--text-2); }
+  .legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
+
+  /* Ranked bars */
+  .bars { display: grid; gap: 8px; }
+  .brow { display: grid; grid-template-columns: 1fr; gap: 2px 12px; align-items: center; }
+  @media (min-width: 560px) { .brow { grid-template-columns: minmax(120px, 190px) 1fr; } }
+  .bname { font-size: 14px; }
+  .btrack { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+  .bfill { height: 14px; border-radius: 0 4px 4px 0; background: var(--accent); min-width: 3px; cursor: default; outline-offset: 2px; }
+  .bfill:hover { filter: brightness(1.1); }
+  .bval { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  /* FO meter list */
+  .mrow { display: grid; grid-template-columns: 1fr; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--grid); }
+  .mrow:first-child { border-top: 0; padding-top: 0; }
+  @media (min-width: 560px) { .mrow { grid-template-columns: minmax(110px, 160px) 1fr auto; align-items: center; } }
+  .mrow .meter { height: 8px; cursor: default; }
+  .mrow .fig { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow .note { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); }
+  @media (min-width: 560px) { .mrow .note { grid-column: 2 / -1; } }
+
+  /* Cases */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 10px; background: var(--page); font-size: 13px; }
+  .chip b { font-size: 15px; }
+  .case { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--grid); }
+  .case:first-of-type { border-top: 0; }
+  .case .head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .case .no { font-weight: 600; }
+  .case .said { color: var(--text); font-size: 14px; white-space: pre-line; }
+  .case .foot { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--text-2); align-items: center; }
+  .state { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
+  details summary { cursor: pointer; color: var(--text-2); font-size: 14px; margin-top: 8px; }
+
+  /* Comments */
+  .cmt { padding: 10px 0; border-top: 1px solid var(--grid); }
+  .cmt:first-child { border-top: 0; padding-top: 0; }
+  .cmt .who { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 13px; color: var(--text-2); }
+  .cmt p { margin: 4px 0 0; white-space: pre-line; }
+  .rating { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; white-space: nowrap; }
+
+  /* Sites table */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .fchip {
+    font: inherit; font-size: 13px; color: var(--text); background: transparent; cursor: pointer;
+    border: 1px solid var(--axis); border-radius: 999px; padding: 4px 12px;
+  }
+  .fchip[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .search {
+    font: inherit; font-size: 14px; color: var(--text); background: var(--surface); flex: 1 1 200px; min-width: 0;
+    border: 1px solid var(--axis); border-radius: 8px; padding: 6px 10px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 600; font-size: 12px; color: var(--text-2); padding: 6px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+  td { padding: 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: var(--hover); }
+  .code { font-size: 12px; color: var(--text-2); }
+  @media (max-width: 640px) {
+    table.cards thead { display: none; }
+    table.cards tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+    table.cards td { display: flex; gap: 10px; border: 0; padding: 2px 0; }
+    table.cards td::before { content: attr(data-label); flex: 0 0 92px; color: var(--text-2); font-size: 12px; padding-top: 2px; }
+    table.cards td.first { font-weight: 600; }
+    table.cards td.first::before { content: none; }
+  }
+  .empty { color: var(--text-2); margin: 6px 0; }
+  .more { margin-top: 10px; }
+  .foot-note { margin-top: 20px; font-size: 12px; color: var(--text-2); }
+
+  #tip {
+    position: fixed; z-index: 10; pointer-events: none; max-width: 260px;
+    background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 10px;
+    box-shadow: 0 0 0 1px var(--ring), 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 13px;
+  }
+  #tip strong { display: block; font-size: 15px; }
+  #tip span { color: var(--text-2); }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--link); }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="tip" role="tooltip" hidden></div>
+<script id="data" type="application/json">__DASHBOARD_DATA__</script>
+<script>
+(function () {
+  'use strict';
+  var app = document.getElementById('app');
+  var D;
+  try {
+    D = JSON.parse(document.getElementById('data').textContent);
+  } catch (err) {
+    app.textContent = 'The dashboard could not read its data. Refresh the page.';
+    return;
+  }
+
+  var TZ = 'Asia/Kolkata';
+  var HOUR = 3600000;
+  var RATINGS = ['Excellent', 'Good', 'Average', 'Poor'];
+  var RKEY = { Excellent: 'r4', Good: 'r3', Average: 'r2', Poor: 'r1' };
+  var SCORE = { Excellent: 4, Good: 3, Average: 2, Poor: 1 };
+  var ACTIVE = ['Open', 'In progress', 'Reopened'];
+  var AREAS = ['Guards and supervisors', 'Vacancies and overtime', 'Incident handling', 'Operations team',
+    'Training', 'Night checks', 'Documentation and reports', 'Something else'];
+  var NOW = D.generated;
+  var state = { round: defaultRound(), filter: 'all', q: '' };
+
+  // ---------------------------------------------------------------- helpers
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'text') n.textContent = String(v);
+        else if (k === 'class') n.className = v;
+        else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v);
+        else n.setAttribute(k, v === true ? '' : String(v));
+      });
+    }
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false || c === '') return;
+      n.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+    });
+    return n;
+  }
+  function icon(kind) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 16 16');
+    s.setAttribute('width', '16');
+    s.setAttribute('height', '16');
+    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('class', 'ic');
+    function add(tag, attrs, style) {
+      var n = document.createElementNS(NS, tag);
+      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+      if (style) n.setAttribute('style', style);
+      s.appendChild(n);
+    }
+    if (kind === 'good') {
+      add('circle', { cx: 8, cy: 8, r: 8 }, 'fill:var(--good)');
+      add('path', { d: 'M4.6 8.3l2.2 2.2 4.6-4.8', fill: 'none', stroke: '#fff', 'stroke-width': 1.8,
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    } else if (kind === 'warn') {
+      add('path', { d: 'M8 1.3l7.2 13.3H0.8z' }, 'fill:var(--warning)');
+      add('rect', { x: 7.1, y: 5.7, width: 1.8, height: 4.6, rx: 0.9, fill: '#0b0b0b' });
+      add('circle', { cx: 8, cy: 12.3, r: 1, fill: '#0b0b0b' });
+    } else {
+      add('circle', { cx: 8, cy: 8, r: 8 }, 'fill:var(--critical)');
+      add('rect', { x: 7.1, y: 3.5, width: 1.8, height: 5.8, rx: 0.9, fill: '#fff' });
+      add('circle', { cx: 8, cy: 11.8, r: 1.1, fill: '#fff' });
+    }
+    return s;
+  }
+  function fmt(ms, opts) {
+    var o = { timeZone: TZ };
+    Object.keys(opts).forEach(function (k) { o[k] = opts[k]; });
+    return new Intl.DateTimeFormat('en-GB', o).format(new Date(ms));
+  }
+  function day(ms) { return ms ? fmt(ms, { day: 'numeric', month: 'short' }) : ''; }
+  function dayTime(ms) {
+    return ms ? fmt(ms, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
+  }
+  function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+  function count(arr, fn) { var n = 0; arr.forEach(function (x) { if (fn(x)) n++; }); return n; }
+  function span(ms) {
+    var h = Math.abs(ms) / HOUR;
+    if (h < 1) return Math.max(1, Math.round(h * 60)) + ' min';
+    if (h < 48) return Math.round(h) + ' h';
+    return Math.round(h / 24) + ' days';
+  }
+  function isActive(c) { return ACTIVE.indexOf(c.status) >= 0; }
+  function isLate(c) { return isActive(c) && c.due && c.due < NOW; }
+  function hoursFor(c) { return c.type === 'Urgent' ? D.urgentHours : D.caseHours; }
+  function caseLink(c) { return D.casesUrl + (c.row ? '&range=A' + c.row : ''); }
+  function defaultRound() {
+    var names = D.rounds.map(function (r) { return r.name; });
+    if (D.current && names.indexOf(D.current) >= 0) return D.current;
+    return names[0] || '';
+  }
+  function ratingChip(r) {
+    if (!r) return el('span', { class: 'muted', text: '-' });
+    return el('span', { class: 'rating' }, [el('i', { class: 'sw ' + RKEY[r] }), r]);
+  }
+  function card(title, hint, right, kids, extraClass) {
+    return el('section', { class: 'card' + (extraClass ? ' ' + extraClass : '') }, [
+      el('div', { class: 'card-head' }, [
+        el('div', null, [el('h2', { text: title }), hint ? el('p', { class: 'hint', text: hint }) : null]),
+        right || null,
+      ]),
+    ].concat(kids));
+  }
+  function table(headers, rows, cls) {
+    return el('table', { class: cls || '' }, [
+      el('thead', null, [el('tr', null, headers.map(function (h) {
+        return el('th', { class: /^(Sites|Share|Times|Answered|Asked|Rate)$/.test(h) ? 'num' : '', text: h });
+      }))]),
+      el('tbody', null, rows.map(function (r) {
+        return el('tr', null, r.map(function (v, i) {
+          return el('td', { class: typeof v === 'number' || /%$/.test(String(v)) ? 'num' : '', 'data-label': headers[i] },
+            [typeof v === 'object' ? v : String(v)]);
+        }));
+      })),
+    ]);
+  }
+  /** A chart and its table twin, with a button to switch between them. */
+  function withTable(chart, tbl) {
+    tbl.hidden = true;
+    var btn = el('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', text: 'Show table' });
+    btn.addEventListener('click', function () {
+      var showTable = tbl.hidden;
+      tbl.hidden = !showTable;
+      chart.hidden = showTable;
+      btn.textContent = showTable ? 'Show chart' : 'Show table';
+      btn.setAttribute('aria-pressed', String(showTable));
+      if (!showTable) fitLabels();
+    });
+    return btn;
+  }
+
+  // ---------------------------------------------------------------- tooltip
+  var tip = document.getElementById('tip');
+  function showTip(t, x, y) {
+    tip.textContent = '';
+    tip.appendChild(el('strong', { text: t.getAttribute('data-val') }));
+    tip.appendChild(el('span', { text: t.getAttribute('data-tip') }));
+    tip.hidden = false;
+    var w = tip.offsetWidth;
+    var h = tip.offsetHeight;
+    var left = Math.min(window.innerWidth - w - 8, Math.max(8, x - w / 2));
+    var top = y - h - 14;
+    if (top < 8) top = y + 18;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+  function tipTarget(e) { return e.target && e.target.closest ? e.target.closest('[data-tip]') : null; }
+  document.addEventListener('pointermove', function (e) {
+    var t = tipTarget(e);
+    if (t) showTip(t, e.clientX, e.clientY); else tip.hidden = true;
+  });
+  document.addEventListener('pointerleave', function () { tip.hidden = true; });
+  document.addEventListener('focusin', function (e) {
+    var t = tipTarget(e);
+    if (!t) return;
+    var r = t.getBoundingClientRect();
+    showTip(t, r.left + r.width / 2, r.top);
+  });
+  document.addEventListener('focusout', function () { tip.hidden = true; });
+  window.addEventListener('scroll', function () { tip.hidden = true; }, { passive: true });
+
+  // ---------------------------------------------------------------- page
+  function render() {
+    app.textContent = '';
+    var sites = D.sites.filter(function (s) { return s.r === state.round; });
+    var answers = D.answers.filter(function (a) { return a.r === state.round; });
+    var roundCases = D.cases.filter(function (c) { return c.r === state.round; });
+
+    app.appendChild(header());
+    if (D.test) {
+      app.appendChild(el('div', { class: 'banner', role: 'note' }, [icon('warn'), el('div', null, [
+        el('b', { text: 'Test mode is on. ' }),
+        'This page shows test data only, and no email goes to real clients. Untick Test mode in the Settings tab to go live.',
+      ])]));
+    }
+    if (!D.rounds.length) {
+      app.appendChild(el('div', { class: 'stack' }, [card('No round yet', null, null, [
+        el('p', { class: 'empty', text: D.test ?
+          'Add dummy addresses in the Test clients tab, then use Client feedback > Start a new round in the sheet.' :
+          'Start one from the sheet: Client feedback > Start a new round.' }),
+      ])]));
+      if (D.cases.length) app.appendChild(el('div', { class: 'stack' }, [casesCard()]));
+      app.appendChild(footer());
+      return;
+    }
+    app.appendChild(kpis(sites, answers));
+    app.appendChild(el('div', { class: 'cols' }, [ratingsCard(sites, answers), areasCard(answers)]));
+    app.appendChild(el('div', { class: 'stack' }, [casesCard()]));
+    app.appendChild(el('div', { class: 'cols' }, [foCard(sites, roundCases), commentsCard(answers)]));
+    app.appendChild(el('div', { class: 'stack' }, [sitesCard(sites, roundCases)]));
+    if (D.list.noEmail || D.list.error) app.appendChild(el('div', { class: 'stack' }, [missingCard()]));
+    if (D.rounds.length > 1) app.appendChild(el('div', { class: 'stack' }, [roundsCard()]));
+    app.appendChild(footer());
+    fitLabels();
+  }
+
+  function header() {
+    var round = D.rounds.filter(function (r) { return r.name === state.round; })[0];
+    var pick;
+    if (D.rounds.length > 1) {
+      pick = el('select', { 'aria-label': 'Round' }, D.rounds.map(function (r) {
+        var o = el('option', { value: r.name, text: r.name + (r.current ? ' (current)' : '') });
+        if (r.name === state.round) o.selected = true;
+        return o;
+      }));
+      pick.addEventListener('change', function () { state.round = pick.value; state.filter = 'all'; state.q = ''; render(); });
+    } else {
+      pick = el('b', { text: state.round || 'none yet' });
+    }
+    return el('header', { class: 'top' }, [
+      el('div', null, [
+        el('h1', { text: 'Client feedback' }),
+        el('p', { class: 'sub', text: 'Bengaluru Z1 pilot' + (round && round.started ? ', round started ' + day(round.started) : '') }),
+      ]),
+      el('div', { class: 'meta' }, [
+        el('span', null, ['Round ', pick]),
+        round ? el('span', { class: 'pill', text: round.status || 'Closed' }) : null,
+        el('span', { class: 'muted', text: 'Updated ' + dayTime(NOW) }),
+        el('a', { href: D.sheetUrl, text: 'Open the sheet' }),
+      ]),
+    ]);
+  }
+
+  function kpis(sites, answers) {
+    var asked = sites.length;
+    var answered = count(sites, function (s) { return s.ans; });
+    var target = Math.ceil(D.passMark * asked);
+    var need = Math.max(0, target - answered);
+    var rated = count(sites, function (s) { return s.rating; });
+    var happy = count(sites, function (s) { return s.rating === 'Excellent' || s.rating === 'Good'; });
+    var open = D.cases.filter(isActive);
+    var late = open.filter(isLate);
+    var sent = count(sites, function (s) { return s.email === 'Sent'; });
+    var failed = count(sites, function (s) { return /^Failed/.test(s.email); });
+    var queued = count(sites, function (s) { return s.email === 'Queued'; });
+    var reminded = count(sites, function (s) { return s.rem; });
+    var mark = Math.round(D.passMark * 100);
+    var rate = asked ? answered / asked : 0;
+
+    var hero = el('section', { class: 'card hero' }, [
+      el('div', { class: 'label', text: 'Response rate' }),
+      el('div', { class: 'hero-num', text: pct(answered, asked) + '%' }),
+      el('div', { class: 'meter', role: 'img', 'aria-label': 'Response rate ' + pct(answered, asked) + '%, pass mark ' + mark + '%' }, [
+        el('div', { class: 'fill', style: 'width:' + Math.min(100, rate * 100) + '%' }),
+        el('div', { class: 'target', style: 'left:' + mark + '%' }),
+      ]),
+      el('div', { class: 'scale', 'aria-hidden': 'true' }, [
+        el('span', { style: 'left:0', text: '0%' }),
+        el('span', { class: 'tmark', style: 'left:' + mark + '%', text: 'Pass mark ' + mark + '%' }),
+        el('span', { style: 'right:0', text: '100%' }),
+      ]),
+      el('div', { class: 'line' }, [plural(answered, 'site') + ' of ' + asked + ' answered']),
+      asked && need === 0 ?
+        el('div', { class: 'line' }, [icon('good'), el('span', { text: 'Pass mark reached' })]) :
+        el('div', { class: 'line muted', text: plural(need, 'more site') + ' needed for the pass mark' }),
+    ]);
+
+    function tile(label, value, lines) {
+      return el('section', { class: 'card' }, [el('div', { class: 'label', text: label }), el('div', { class: 'value', text: value })].concat(lines));
+    }
+    var noEmailLines = D.list.error ?
+      [el('div', { class: 'line' }, [icon('warn'), el('span', { text: 'Could not read the client list' })])] :
+      [el('div', { class: 'line muted', text: D.test ? 'test sites with no dummy address' : 'sites not reached yet; FOs are adding emails' })];
+
+    return el('div', { class: 'kpis' }, [
+      hero,
+      tile('Happy clients', rated ? pct(happy, rated) + '%' : '-', [
+        el('div', { class: 'line muted', text: rated ? 'Excellent or Good: ' + happy + ' of ' + plural(rated, 'answer') : 'No answers yet' }),
+      ]),
+      tile('Open cases', String(open.length), [
+        late.length ?
+          el('div', { class: 'line' }, [icon('critical'), el('span', { text: late.length + ' past the deadline' })]) :
+          el('div', { class: 'line' }, [open.length ? icon('good') : null, el('span', { class: 'muted', text: open.length ? 'none past the deadline' : 'nothing waiting' })]),
+      ]),
+      tile('Sites emailed', String(sent), [
+        failed ? el('div', { class: 'line' }, [icon('critical'), el('span', { text: failed + ' failed to send' })]) : null,
+        queued ? el('div', { class: 'line muted', text: queued + ' waiting to send' }) : null,
+        el('div', { class: 'line muted', text: plural(reminded, 'reminder') + ' sent' }),
+      ]),
+      tile('No email yet', D.list.error ? '-' : String(D.list.noEmail), noEmailLines),
+    ]);
+  }
+
+  function ratingsCard(sites, answers) {
+    var counts = RATINGS.map(function (r) { return count(sites, function (s) { return s.rating === r; }); });
+    var total = counts.reduce(function (a, b) { return a + b; }, 0);
+    if (!total) return card('How clients rated us', null, null, [el('p', { class: 'empty', text: 'No answers yet.' })]);
+    var bar = el('div', { class: 'seg', role: 'img', 'aria-label': RATINGS.map(function (r, i) {
+      return r + ' ' + counts[i] + ' (' + pct(counts[i], total) + '%)';
+    }).join(', ') });
+    RATINGS.forEach(function (r, i) {
+      if (!counts[i]) return;
+      bar.appendChild(el('div', {
+        class: 'blk ' + RKEY[r], style: 'flex:' + counts[i] + ' 1 0', tabindex: '0',
+        'data-tip': r, 'data-val': plural(counts[i], 'site') + ', ' + pct(counts[i], total) + '%',
+      }, [el('span', { text: pct(counts[i], total) + '%' })]));
+    });
+    var chart = el('div', null, [
+      bar,
+      el('ul', { class: 'legend' }, RATINGS.map(function (r) { return el('li', null, [el('i', { class: 'sw ' + RKEY[r] }), r]); })),
+    ]);
+    var tbl = table(['Rating', 'Sites', 'Share'], RATINGS.map(function (r, i) { return [r, counts[i], pct(counts[i], total) + '%']; }));
+    var score = 0;
+    RATINGS.forEach(function (r, i) { score += SCORE[r] * counts[i]; });
+    var calls = count(answers, function (a) { return a.call; });
+    return card('How clients rated us', plural(total, 'site') + ' answered', withTable(chart, tbl), [
+      chart, tbl,
+      el('p', { class: 'small muted', text: 'Average ' + (score / total).toFixed(1) + ' out of 4' +
+        (calls ? ', ' + plural(calls, 'client') + ' asked for a call' : '') }),
+    ]);
+  }
+
+  function areasCard(answers) {
+    var rows = AREAS.map(function (a) {
+      return { name: a, n: count(answers, function (x) { return x.areas.indexOf(a) >= 0; }) };
+    }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
+    var hint = 'Ticked by clients who rated Average or Poor';
+    if (!rows.length) return card('What clients raised', hint, null, [el('p', { class: 'empty', text: 'Nothing raised yet.' })]);
+    var max = rows[0].n;
+    var chart = el('div', { class: 'bars' }, rows.map(function (r) {
+      return el('div', { class: 'brow' }, [
+        el('div', { class: 'bname', text: r.name }),
+        el('div', { class: 'btrack' }, [
+          el('div', { class: 'bfill', tabindex: '0', style: 'width:calc((100% - 34px) * ' + (r.n / max).toFixed(4) + ')',
+            'data-tip': r.name, 'data-val': plural(r.n, 'time') }),
+          el('span', { class: 'bval', text: r.n }),
+        ]),
+      ]);
+    }));
+    var tbl = table(['Area', 'Times'], rows.map(function (r) { return [r.name, r.n]; }));
+    return card('What clients raised', hint, withTable(chart, tbl), [chart, tbl]);
+  }
+
+  function casesCard() {
+    var cs = D.cases;
+    var active = cs.filter(isActive).sort(function (a, b) { return (a.due || 0) - (b.due || 0); });
+    var late = active.filter(isLate);
+    var fixed = cs.filter(function (c) { return c.status === 'Fixed'; }).sort(function (a, b) { return (b.fix || 0) - (a.fix || 0); });
+    var closed = cs.filter(function (c) { return c.status === 'Closed'; }).sort(function (a, b) { return (b.closed || 0) - (a.closed || 0); });
+    var notFixed = count(cs, function (c) { return c.says === 'No'; });
+    var urgent = count(cs, function (c) { return c.type === 'Urgent'; });
+    var due = cs.filter(function (c) { return c.opened && (c.acted || c.opened + hoursFor(c) * HOUR < NOW); });
+    var onTime = count(due, function (c) { return c.acted && c.acted <= c.opened + hoursFor(c) * HOUR; });
+    var closeTimes = closed.filter(function (c) { return c.closed && c.opened; }).map(function (c) { return c.closed - c.opened; });
+    var avgClose = closeTimes.length ? closeTimes.reduce(function (a, b) { return a + b; }, 0) / closeTimes.length : 0;
+
+    function chip(one, many, n, kind) {
+      return el('span', { class: 'chip' }, [kind && n ? icon(kind) : null, el('b', { text: n }), n === 1 ? one : many]);
+    }
+    var kids = [
+      el('div', { class: 'chips' }, [
+        chip('open', 'open', active.length),
+        chip('past the deadline', 'past the deadline', late.length, 'critical'),
+        chip('fixed, waiting for the client', 'fixed, waiting for the client', fixed.length),
+        chip('closed', 'closed', closed.length),
+        chip('client said not fixed', 'clients said not fixed', notFixed, 'warn'),
+        chip('urgent report', 'urgent reports', urgent, 'critical'),
+      ]),
+      el('p', { class: 'small muted', text: (due.length ?
+        'Acted on within the deadline: ' + onTime + ' of ' + due.length + ' (' + pct(onTime, due.length) + '%). ' : '') +
+        (closeTimes.length ? 'Average time to close: ' + span(avgClose) + '.' : '') }),
+    ];
+    var list = active.concat(fixed);
+    if (!list.length) kids.push(el('p', { class: 'empty', text: cs.length ? 'No case needs action right now.' : 'No cases yet.' }));
+    list.forEach(function (c) { kids.push(caseItem(c)); });
+    if (closed.length) {
+      kids.push(el('details', null, [el('summary', { text: 'Closed cases (' + closed.length + ')' })].concat(closed.slice(0, 50).map(caseItem))));
+    }
+    return card('Cases', 'Every Average or Poor rating, call request and urgent report', el('a', { href: D.casesUrl, text: 'Open the Cases tab' }), kids);
+  }
+
+  function caseItem(c) {
+    var st;
+    if (isLate(c)) st = el('span', { class: 'state' }, [icon('critical'), 'Late by ' + span(NOW - c.due)]);
+    else if (isActive(c)) {
+      var left = c.due - NOW;
+      st = el('span', { class: 'state' }, [left < 12 * HOUR ? icon('warn') : null,
+        (c.status === 'Reopened' ? 'Reopened, due in ' : c.status === 'In progress' ? 'In progress, due in ' : 'Due in ') + span(left)]);
+    } else if (c.status === 'Fixed') st = el('span', { class: 'state', text: c.asked ? 'Fixed, client asked ' + day(c.asked) : 'Fixed, client will be asked' });
+    else if (c.status === 'Closed') st = el('span', { class: 'state' }, [c.says === 'Yes' ? icon('good') : null, c.says === 'Yes' ? 'Closed, client confirmed' : 'Closed']);
+    else st = el('span', { class: 'state', text: c.status || 'Open' });
+    var detail = [c.cause ? 'Cause: ' + c.cause : '', c.action ? 'Action: ' + c.action : ''].filter(Boolean).join('  |  ');
+    return el('article', { class: 'case' }, [
+      el('div', { class: 'head' }, [
+        el('span', { class: 'no', text: c.no }),
+        el('b', { text: c.unit }),
+        el('span', { class: 'code', text: c.code + (c.fo ? ', FO ' + c.fo : '') }),
+      ]),
+      el('div', { class: 'head' }, [
+        c.type === 'Urgent' ? el('span', { class: 'state' }, [icon('critical'), 'Urgent']) :
+          c.rating ? ratingChip(c.rating) : null,
+        el('span', { class: 'muted small', text: c.type && c.type !== 'Urgent' && c.type !== c.rating + ' rating' ? c.type : '' }),
+        c.says === 'No' && c.status !== 'Closed' ? el('span', { class: 'state' }, [icon('warn'), 'Client said not fixed']) : null,
+      ]),
+      el('div', { class: 'said', text: c.said }),
+      detail ? el('div', { class: 'small muted', text: detail }) : null,
+      el('div', { class: 'foot' }, [
+        st,
+        el('span', { text: 'Owner ' + (c.owner || 'not set') }),
+        el('span', { text: 'Opened ' + dayTime(c.opened) }),
+        el('a', { href: caseLink(c), text: 'Open in the sheet' }),
+      ]),
+    ]);
+  }
+
+  function foCard(sites, roundCases) {
+    var groups = {};
+    sites.forEach(function (s) {
+      var k = s.fo || 'No FO';
+      var g = groups[k] = groups[k] || { fo: k, asked: 0, answered: 0, low: 0, open: 0 };
+      g.asked++;
+      if (s.ans) g.answered++;
+      if (s.rating === 'Average' || s.rating === 'Poor') g.low++;
+    });
+    roundCases.forEach(function (c) { var g = groups[c.fo || 'No FO']; if (g && isActive(c)) g.open++; });
+    var rows = Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) {
+      return (b.answered / b.asked) - (a.answered / a.asked) || b.asked - a.asked || (a.fo < b.fo ? -1 : 1);
+    });
+    var mark = Math.round(D.passMark * 100);
+    var chart = el('div', null, rows.map(function (g) {
+      var p = pct(g.answered, g.asked);
+      return el('div', { class: 'mrow' }, [
+        el('div', { class: 'bname', text: g.fo }),
+        el('div', { class: 'meter', tabindex: '0', 'data-tip': g.fo, 'data-val': p + '% answered, ' + g.answered + ' of ' + g.asked }, [
+          el('div', { class: 'fill', style: 'width:' + p + '%' }),
+          el('div', { class: 'target', style: 'left:' + mark + '%' }),
+        ]),
+        el('div', { class: 'fig', text: g.answered + ' of ' + g.asked + ', ' + p + '%' }),
+        g.low || g.open ? el('div', { class: 'note', text: [g.low ? g.low + ' Average or Poor' : '', g.open ? plural(g.open, 'open case') : ''].filter(Boolean).join(', ') }) : null,
+      ]);
+    }));
+    var tbl = table(['FO / manager', 'Asked', 'Answered', 'Rate', 'Average or Poor', 'Open cases'],
+      rows.map(function (g) { return [g.fo, g.asked, g.answered, pct(g.answered, g.asked) + '%', g.low, g.open]; }), 'cards');
+    return card('By FO / manager', 'Share of their sites that answered; the line marks the ' + mark + '% pass mark', withTable(chart, tbl), [chart, tbl]);
+  }
+
+  function commentsCard(answers) {
+    var list = answers.filter(function (a) { return a.comment; }).sort(function (a, b) { return (b.time || 0) - (a.time || 0); });
+    if (!list.length) return card('What clients wrote', null, null, [el('p', { class: 'empty', text: 'No comments yet.' })]);
+    var box = el('div');
+    function item(a) {
+      return el('div', { class: 'cmt' }, [
+        el('div', { class: 'who' }, [ratingChip(a.rating), el('b', { class: 'small', text: a.unit }), el('span', { text: (a.fo ? 'FO ' + a.fo + ', ' : '') + dayTime(a.time) })]),
+        el('p', { text: a.comment }),
+        a.areas.length ? el('div', { class: 'small muted', text: a.areas.join(', ') }) : null,
+      ]);
+    }
+    list.slice(0, 6).forEach(function (a) { box.appendChild(item(a)); });
+    var kids = [box];
+    if (list.length > 6) {
+      var more = el('button', { class: 'btn more', type: 'button', text: 'Show all ' + list.length + ' comments' });
+      more.addEventListener('click', function () { list.slice(6).forEach(function (a) { box.appendChild(item(a)); }); more.remove(); });
+      kids.push(more);
+    }
+    return card('What clients wrote', 'Newest first', null, kids);
+  }
+
+  function sitesCard(sites, roundCases) {
+    var lastCase = {};
+    roundCases.forEach(function (c) { if (!lastCase[c.code] || (c.opened || 0) > (lastCase[c.code].opened || 0)) lastCase[c.code] = c; });
+    var filters = [
+      ['all', 'All', function () { return true; }],
+      ['answered', 'Answered', function (s) { return s.ans; }],
+      ['waiting', 'Not answered', function (s) { return !s.ans; }],
+      ['low', 'Average or Poor', function (s) { return s.rating === 'Average' || s.rating === 'Poor'; }],
+      ['email', 'Email not sent', function (s) { return s.email !== 'Sent'; }],
+    ];
+    var body = el('tbody');
+    var shown = el('p', { class: 'small muted' });
+    var all = false;
+    var moreBtn = el('button', { class: 'btn more', type: 'button' });
+    moreBtn.addEventListener('click', function () { all = true; draw(); });
+    function emailText(s) {
+      if (s.email === 'Sent') return 'Sent ' + day(s.sent) + (s.rem ? ', reminded ' + day(s.rem) : '');
+      if (s.email === 'Queued') return 'Waiting to send';
+      return s.email || '-';
+    }
+    function draw() {
+      var f = filters.filter(function (x) { return x[0] === state.filter; })[0] || filters[0];
+      var q = state.q.trim().toLowerCase();
+      var rows = sites.filter(f[2]).filter(function (s) {
+        return !q || (s.unit + ' ' + s.code + ' ' + s.fo + ' ' + s.client).toLowerCase().indexOf(q) >= 0;
+      });
+      body.textContent = '';
+      var limit = all || q ? rows.length : 20;
+      rows.slice(0, limit).forEach(function (s) {
+        var c = lastCase[s.code];
+        body.appendChild(el('tr', null, [
+          el('td', { class: 'first', 'data-label': 'Site' }, [el('div', null, [s.unit, el('div', { class: 'code', text: s.code })])]),
+          el('td', { 'data-label': 'FO', text: s.fo || '-' }),
+          el('td', { 'data-label': 'Client', text: s.client || '-' }),
+          el('td', { 'data-label': 'Email', text: emailText(s) }),
+          el('td', { 'data-label': 'Answered', text: s.ans ? dayTime(s.ans) : '-' }),
+          el('td', { 'data-label': 'Rating' }, [ratingChip(s.rating)]),
+          el('td', { 'data-label': 'Case' }, [c ? el('a', { href: caseLink(c), text: c.no + ', ' + c.status }) : el('span', { class: 'muted', text: '-' })]),
+        ]));
+      });
+      if (!rows.length) body.appendChild(el('tr', null, [el('td', { colspan: '7', class: 'empty', text: 'No site matches.' })]));
+      shown.textContent = 'Showing ' + Math.min(limit, rows.length) + ' of ' + plural(sites.length, 'site') +
+        (rows.length !== sites.length ? ' (' + rows.length + ' match)' : '');
+      moreBtn.hidden = rows.length <= limit;
+      moreBtn.textContent = 'Show all ' + rows.length;
+    }
+    var chips = filters.map(function (f) {
+      var n = count(sites, f[2]);
+      var b = el('button', { class: 'fchip', type: 'button', 'aria-pressed': String(state.filter === f[0]), text: f[1] + ' ' + n });
+      b.addEventListener('click', function () {
+        state.filter = f[0];
+        chips.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        draw();
+      });
+      return b;
+    });
+    var search = el('input', { class: 'search', type: 'search', placeholder: 'Search site, FO or client', 'aria-label': 'Search sites' });
+    search.value = state.q;
+    search.addEventListener('input', function () { state.q = search.value; draw(); });
+    draw();
+    return card('All sites in this round', null, null, [
+      el('div', { class: 'filters' }, chips.concat([search])),
+      el('table', { class: 'cards' }, [
+        el('thead', null, [el('tr', null, ['Site', 'FO', 'Client', 'Email', 'Answered', 'Rating', 'Case'].map(function (h) { return el('th', { text: h }); }))]),
+        body,
+      ]),
+      shown,
+      moreBtn,
+    ]);
+  }
+
+  function missingCard() {
+    if (D.list.error) {
+      return card('Sites not reached', null, null, [el('p', { class: 'empty', text: 'The client list could not be read: ' + D.list.error })]);
+    }
+    var groups = {};
+    D.list.missing.forEach(function (u) { (groups[u.fo || 'No FO'] = groups[u.fo || 'No FO'] || []).push(u); });
+    var names = Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length || (a < b ? -1 : 1); });
+    var details = el('details', null, [el('summary', { text: 'Show the ' + plural(D.list.noEmail, 'site') + ' by FO' })].concat(names.map(function (fo) {
+      return el('div', { class: 'cmt' }, [
+        el('div', { class: 'who' }, [el('b', { class: 'small', text: fo }), el('span', { text: plural(groups[fo].length, 'site') })]),
+        el('p', { class: 'small', text: groups[fo].map(function (u) { return u.unit + ' (' + u.code + ')'; }).join(', ') }),
+      ]);
+    })));
+    return card('Sites not reached', D.test ?
+      'Test sites with no dummy address in the Test clients tab' :
+      'No client email yet. FOs add them in the Missing emails tab of the client list; the next round picks them up.', null, [details]);
+  }
+
+  function roundsCard() {
+    var rows = D.rounds.map(function (r) {
+      var s = D.sites.filter(function (x) { return x.r === r.name; });
+      var answered = count(s, function (x) { return x.ans; });
+      var rated = count(s, function (x) { return x.rating; });
+      var happy = count(s, function (x) { return x.rating === 'Excellent' || x.rating === 'Good'; });
+      var cs = count(D.cases, function (c) { return c.r === r.name; });
+      return [r.name, day(r.started), r.status, s.length, answered, pct(answered, s.length) + '%', rated ? pct(happy, rated) + '%' : '-', cs];
+    });
+    return card('Rounds', 'Newest first', null, [table(['Round', 'Started', 'Status', 'Asked', 'Answered', 'Rate', 'Happy', 'Cases'], rows, 'cards')]);
+  }
+
+  function footer() {
+    return el('p', { class: 'foot-note', text: 'Only you and the people in Settings > Dashboard users can open this page. ' +
+      'Client phone numbers and email addresses stay in the sheet. Refresh the page to see new answers.' +
+      (D.viewer ? ' Signed in as ' + D.viewer + '.' : '') });
+  }
+
+  /** Hide a share label that does not fit inside its block; the tooltip and table still carry it. */
+  function fitLabels() {
+    window.requestAnimationFrame(function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.blk'), function (b) {
+        var s = b.querySelector('span');
+        if (!s) return;
+        s.classList.remove('off');
+        if (s.offsetWidth + 16 > b.clientWidth) s.classList.add('off');
+      });
+    });
+  }
+  window.addEventListener('resize', fitLabels);
+
+  render();
+})();
+</script>
+</body>
+</html>
