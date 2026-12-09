@@ -150,7 +150,8 @@ test('client emails carry the logo inside the email, not as a web image', () => 
   }
   assert.match(single.htmlBody, /<p style="margin:0 0 14px">Dear Abhi,<\/p>/, 'the sample greets by the address');
   assert.equal(single.name, 'Stalwart Group', 'a short sender name that Gmail shows in full');
-  assert.match(single.htmlBody, />We value your feedback<\/div><div[^>]*>Security service at Head Office</);
+  assert.match(single.htmlBody, />We value your feedback<\/div><\/td>/, 'the heading stands alone');
+  assert.match(single.htmlBody, /Please tap one option below to rate our security service at <b>Head Office<\/b>\. We read every response\./);
   assert.match(single.htmlBody, /our team will call you within 48 hours to discuss the next steps\./);
   assert.doesNotMatch(single.htmlBody + single.body, /put it right|fix it\./);
   assert.match(single.htmlBody, /^<div style="display:none[^>]*>Thank you for your continued trust in Stalwart\. It takes less than a minute to share your feedback\./);
@@ -162,7 +163,7 @@ test('client emails carry the logo inside the email, not as a web image', () => 
   const live = fresh();
   goLive(live);
   const multi = live.outbox.find((m) => /2 sites/.test(m.subject));
-  assert.match(multi.htmlBody, />We value your feedback<\/div><div[^>]*>Security service at your 2 sites</);
+  assert.match(multi.htmlBody, />We value your feedback<\/div><\/td>/);
   assert.match(multi.htmlBody, /Dear Arun,/, 'the listed name matches the address');
   assert.match(live.outbox.find((m) => /FOXCONN/.test(m.subject)).htmlBody, /Dear Sir\/Madam,/,
     'the listed name (Pradeep) is not the owner of the address');

@@ -1356,7 +1356,8 @@ function requestEmail_(s, rows, reminder, isTest) {
         '<img src="cid:face' + r + '" alt="" width="40" height="40" ' +
         'style="display:block;margin:0 auto 6px;border:0;width:40px;height:40px">' + label + '</a></td>';
     };
-    choose = '<p style="margin:0 0 18px">' + thanks + ' Please tap one option below to rate our security service. ' +
+    choose = '<p style="margin:0 0 18px">' + thanks + ' Please tap one option below to rate our security service at <b>' +
+      esc_(units[0]) + '</b>. ' +
       'We read every response.</p>' +
       '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed"><tr>' +
       face(4, 'Excellent') + face(3, 'Good') + face(2, 'Average') + face(1, 'Poor') + '</tr></table>';
@@ -1378,9 +1379,8 @@ function requestEmail_(s, rows, reminder, isTest) {
   const html = emailFrame_(s, {
     preheader: reminder ? 'A gentle reminder: it takes less than a minute to share your feedback.' :
       thanks + ' It takes less than a minute to share your feedback.',
-    // The heading most service companies use, with the site named on the line below it.
+    // The heading most service companies use. The site is named in the first sentence below it.
     title: 'We value your feedback',
-    sub: 'Security service at ' + (single ? esc_(units[0]) : 'your ' + units.length + ' sites'),
     stopLink: link + '&stop=1',
     body: '<p style="margin:0 0 14px">' + esc_(dear) + '</p>' +
       (reminder ? '<p style="margin:0 0 14px">' + nudge + '</p>' : '') +
