@@ -62,6 +62,8 @@ TAB_COLS[TAB.testClients] = COLS.testClients;
 TAB_COLS[TAB.stops] = COLS.stops;
 
 const SAMPLE_ROUND = 'TEST';
+// The site a sample email asks about. A plain office name, so the sample reads like a real client email.
+const SAMPLE_UNIT = 'Head Office';
 const LOGO_CID = 'stalwartlogo';
 const EMAIL_FONT = 'font-family:Arial,Helvetica,sans-serif;';
 
@@ -123,6 +125,7 @@ const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
 
 let BOOK_ = null;
 let SETTINGS_CACHE_ = null;
+let CASES_URL_ = '';
 
 // ---------------------------------------------------------------------------
 // Menu and setup
@@ -429,12 +432,12 @@ function menuSendTest() {
   const to = [me].concat(others);
   to.forEach(function (addr) { sendSample_(s, addr); });
   if (others.length) setSetting_('Sample email also to', '');
-  notify_('A sample email for one test site went to ' + to.join(', ') + '. ' +
+  notify_('A sample email for "' + SAMPLE_UNIT + '" went to ' + to.join(', ') + '. ' +
     (others.length ? 'Settings > Sample email also to is empty again, so they get it only once. ' : '') +
     'Try a Poor rating to see a case open. Sample answers and cases are marked Test.');
 }
 
-// One sample email to one address, with its own link, for one test site.
+// One sample email to one address, with its own link, for one sample site.
 function sendSample_(s, to) {
   const now = new Date();
   const units = table_(TAB.units);
@@ -442,7 +445,7 @@ function sendSample_(s, to) {
     Round: txt_(SAMPLE_ROUND), 'FO / manager': 'Test FO', 'Client name': sampleName_(to), 'Client email': to,
     Phone: '', Added: now, 'Email status': 'Sent', Sent: now, Test: true,
   };
-  const row = Object.assign({}, base, { 'Site code': 'TEST-1', Unit: 'Test site 1', 'Link id': newId_('L') });
+  const row = Object.assign({}, base, { 'Site code': 'TEST-1', Unit: SAMPLE_UNIT, 'Link id': newId_('L') });
   append_(units, row);
   mail_(s, requestEmail_(s, [row], false, false), true);
 }
@@ -851,7 +854,7 @@ function load_(p) {
       return { code: String(r['Site code']), name: String(r['Unit']), rating: String(r['Rating'] || '') };
     }),
     phoneOnFile: mask_(mine[0]['Phone']),
-    stopped: isStopped_(stoppedEmails_(), mine[0]['Client email']),
+    stopped: p.stop === true && isStopped_(stoppedEmails_(), mine[0]['Client email']),
     officePhone: str_(s['Office phone']),
     urgentPhone: str_(s['Urgent phone']),
     keepDays: num_(s['Keep data for days'], 90),
@@ -932,7 +935,7 @@ function submit_(p) {
   } finally {
     lock.releaseLock();
   }
-  created.forEach(function (c) { alertCase_(s, c); });
+  created.forEach(function (c) { safeAlert_(s, c); });
   return ok_({ cases: created.length });
 }
 
@@ -961,7 +964,7 @@ function urgent_(p) {
   } finally {
     lock.releaseLock();
   }
-  alertCase_(s, created);
+  safeAlert_(s, created);
   return ok_({ urgentPhone: str_(s['Urgent phone']) });
 }
 
@@ -1275,7 +1278,7 @@ function said_(c, callMe, phone) {
 }
 
 function log_(caseNo, who, what, detail) {
-  const t = table_(TAB.log);
+  const t = handle_(TAB.log);
   append_(t, { Time: new Date(), Case: caseNo, Who: safe_(who), What: what, Detail: safe_(text_(detail, 1000)) });
 }
 
@@ -1530,6 +1533,15 @@ function pillButton_(href, label, plain) {
       'background:#1c2e51;color:#ffffff;border:1px solid #1c2e51') + '">' + esc_(label) + '</a>';
 }
 
+// The answer is already saved when the alert goes, so a mail problem is logged, not shown to the client.
+function safeAlert_(s, c) {
+  try {
+    alertCase_(s, c);
+  } catch (err) {
+    console.error('Alert not sent for ' + (c && c['Case']) + ': ' + (err && err.stack || err));
+  }
+}
+
 function alertCase_(s, c) {
   if (!c) return;
   const test = c['Test'] === true;
@@ -1585,8 +1597,10 @@ function caseHtml_(lead, fields, s) {
 }
 
 function casesUrl_() {
+  if (CASES_URL_) return CASES_URL_;
   const ss = book_();
-  return ss.getUrl() + '#gid=' + ss.getSheetByName(TAB.cases).getSheetId();
+  CASES_URL_ = ss.getUrl() + '#gid=' + ss.getSheetByName(TAB.cases).getSheetId();
+  return CASES_URL_;
 }
 
 // ---------------------------------------------------------------------------
@@ -1612,6 +1626,13 @@ function book_() {
   }
   if (!BOOK_) throw new Error('Run setup() from the spreadsheet first.');
   return BOOK_;
+}
+
+// A tab to add rows to, without reading what is already there.
+function handle_(name) {
+  const sh = book_().getSheetByName(name);
+  if (!sh) throw new Error('Missing tab "' + name + '". Run Client feedback > Set up or repair.');
+  return { sh: sh, cols: TAB_COLS[name], rows: [] };
 }
 
 function table_(name) {

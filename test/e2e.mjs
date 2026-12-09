@@ -28,18 +28,30 @@ check(env.outbox.length === 2 && env.outbox.every((m) => /^dummy[12]@example\.or
 // 2. Apps Script stand-in: POST /exec answers with a redirect, like Google does.
 const pending = new Map();
 let calls = 0;
+let failSubmits = 0;
+const SLOW_SAVE_MS = 1500;
 const gas = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (req.method === 'POST' && u.pathname === '/exec') {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
-      calls++;
-      const result = env.run('doPost', { postData: { contents: body } }).getContent();
-      const id = String(calls);
-      pending.set(id, result);
-      res.writeHead(302, { location: `http://127.0.0.1:${GAS_PORT}/echo?k=${id}` });
-      res.end();
+      const isSubmit = JSON.parse(body).action === 'submit';
+      if (isSubmit && failSubmits > 0) {
+        failSubmits--;
+        res.writeHead(500);
+        res.end('Apps Script had a problem');
+        return;
+      }
+      // Saving is slow on the real Apps Script; the page must not make the client wait for it.
+      setTimeout(() => {
+        calls++;
+        const result = env.run('doPost', { postData: { contents: body } }).getContent();
+        const id = String(calls);
+        pending.set(id, result);
+        res.writeHead(302, { location: `http://127.0.0.1:${GAS_PORT}/echo?k=${id}` });
+        res.end();
+      }, isSubmit ? SLOW_SAVE_MS : 0);
     });
     return;
   }
@@ -135,7 +147,11 @@ try {
   await p.fill('#phone', '98450 12345');
   await shot(p, 'page-2-poor.png');
   await p.click('#send');
-  await p.waitForSelector('.done');
+  await p.waitForSelector('.done', { timeout: 500 });
+  check(await p.isVisible('.done .saving') && env.rows('Responses').length === 0,
+    'the thank-you shows at once, with "Sending your feedback" while the answer is saved');
+  await shot(p, 'page-3a-sending.png');
+  await p.waitForSelector('.done[data-saved="yes"]');
   await shot(p, 'page-3-thanks.png');
   check(/saved as test data/.test(await p.textContent('.done')), 'a test link shows the test banner');
   check((await p.textContent('.done .actions')).trim() === 'Edit my feedback', 'the thank-you page offers Edit my feedback');
@@ -160,8 +176,17 @@ try {
   await p.click('label[for="rate0-3"]');
   await p.click('label[for="rate1-4"]');
   await shot(p, 'page-5-two-sites.png');
+  const errorsBefore = errors.length;
+  failSubmits = 2;
   await p.click('#send');
-  await p.waitForSelector('.done');
+  await p.waitForSelector('.done', { timeout: 500 });
+  await p.waitForSelector('#send', { timeout: 10000 });
+  // The two failed tries show in the browser console as 502s, as they should; anything else still counts.
+  errors.splice(errorsBefore).forEach((e) => { if (!/status of 502/.test(e)) errors.push(e); });
+  check(/^Your feedback was not sent\. Something went wrong on our side/.test(await p.textContent('.error')) &&
+    (await p.isChecked('#rate1-4')), 'a failed save (after one retry) brings the form back with the answers and a message');
+  await p.click('#send');
+  await p.waitForSelector('.done[data-saved="yes"]');
   check(env.rows('Round units').filter((u) => u.Answered).length === 3, 'all three test sites show as answered');
   check(/Your feedback has been submitted successfully\./.test(await p.textContent('.done')), 'a good rating gets the plain success line');
   await shot(p, 'page-5b-thanks.png');

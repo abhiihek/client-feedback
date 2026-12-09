@@ -128,6 +128,22 @@
   .site .wrap { padding-top: 16px; padding-bottom: 20px; font-size: 13px; color: var(--ink-3); display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; }
   .site a { color: var(--ink-3); }
   .loading { color: var(--ink-3); text-align: center; padding: 28px 0; margin: 0; }
+  /* While the page loads: grey shapes where the question and the four faces will be */
+  .sk { background: #edf0f4; border-radius: 6px; animation: pulse 1.2s ease-in-out infinite; }
+  .sk-title { height: 26px; width: 72%; margin: 4px auto 12px; }
+  .sk-line { height: 14px; width: 50%; margin: 0 auto 26px; }
+  .sk-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .sk-tile { height: 92px; border-radius: 10px; }
+  .sk-block { height: 92px; border-radius: 10px; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  /* Thank-you page while the answer is still on its way */
+  .msg p.saving { color: var(--ink-3); }
+  .saving::before {
+    content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px;
+    border: 2px solid #c9d1dc; border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .sk, .saving::before { animation: none; } }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   [hidden] { display: none !important; }
 
@@ -151,7 +167,7 @@
   </div>
 </header>
 <main id="app" class="wrap" aria-live="polite">
-  <div class="card"><p class="loading">Loading…</p></div>
+  <div class="card" aria-busy="true"><p class="vh">Loading…</p><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk-tiles"><div class="sk sk-tile"></div><div class="sk sk-tile"></div><div class="sk sk-tile"></div><div class="sk sk-tile"></div></div></div>
 </main>
 <noscript><main class="wrap"><div class="card"><p>Please turn on JavaScript to give feedback, or simply reply to our email.</p></div></main></noscript>
 <footer class="site">

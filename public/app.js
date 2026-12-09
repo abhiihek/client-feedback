@@ -28,6 +28,8 @@
       phone: 'Phone number',
       send: 'Send feedback',
       sending: 'Sending…',
+      savingNow: 'Sending your feedback…',
+      notSent: 'Your feedback was not sent.',
       pickRating: 'Please choose a rating first.',
       badPhone: 'Please enter a phone number we can call, for example 98450 12345.',
       thanks: 'Thank you for your feedback',
@@ -115,6 +117,8 @@
       phone: 'ಫೋನ್ ಸಂಖ್ಯೆ',
       send: 'ಪ್ರತಿಕ್ರಿಯೆ ಕಳುಹಿಸಿ',
       sending: 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…',
+      savingNow: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಯನ್ನು ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…',
+      notSent: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ.',
       pickRating: 'ದಯವಿಟ್ಟು ಮೊದಲು ರೇಟಿಂಗ್ ಆಯ್ಕೆಮಾಡಿ.',
       badPhone: 'ನಾವು ಕರೆ ಮಾಡಬಹುದಾದ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ, ಉದಾಹರಣೆ 98450 12345.',
       thanks: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು',
@@ -205,6 +209,10 @@
     errCode: '',
     msg: '',
     sending: false,
+    saving: false,
+    saveNo: 0,
+    saveQueue: null,
+    saveError: '',
     justStopped: false,
     low: false
   };
@@ -251,13 +259,15 @@
     });
     return n;
   }
-  function api(body) {
+  // keep: the request carries on even if the client closes the page straight after sending.
+  function api(body, keep) {
     return fetch('/api', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
       credentials: 'omit',
-      cache: 'no-store'
+      cache: 'no-store',
+      keepalive: Boolean(keep)
     }).then(function (r) {
       return r.json();
     }).then(function (j) {
@@ -296,7 +306,7 @@
       go('confirm');
     });
   } else if (S.t) {
-    api({ action: 'load', t: S.t }).then(function (res) {
+    api({ action: 'load', t: S.t, stop: q.stop === '1' }).then(function (res) {
       if (!res.ok) { S.errCode = res.error; return go('error'); }
       S.info = res;
       res.units.forEach(function (u) {
@@ -322,7 +332,7 @@
     var focusId = document.activeElement && document.activeElement.id;
     app.textContent = '';
     var v = S.view;
-    if (v === 'loading') app.appendChild(el('div', { class: 'card' }, [el('p', { class: 'loading', text: t('loading') })]));
+    if (v === 'loading') app.appendChild(loadingView());
     else if (v === 'nolink') app.appendChild(message('info', t('noLinkTitle'), [t('noLink'), t('noLinkWhy')]));
     else if (v === 'error') app.appendChild(errorView());
     else if (v === 'closed') closedView();
@@ -432,6 +442,18 @@
     app.appendChild(urgentLine());
   }
 
+  // Grey shapes where the question and the faces will be, the same as the page shows before the script runs.
+  function loadingView() {
+    var tiles = S.t && q.stop !== '1' && q.urgent !== '1';
+    return el('div', { class: 'card', 'aria-busy': 'true' }, [
+      el('p', { class: 'vh', text: t('loading') }),
+      el('div', { class: 'sk sk-title' }),
+      el('div', { class: 'sk sk-line' }),
+      tiles ? el('div', { class: 'sk-tiles' }, [0, 1, 2, 3].map(function () { return el('div', { class: 'sk sk-tile' }); }))
+        : el('div', { class: 'sk sk-block' })
+    ]);
+  }
+
   function formView() {
     var i = S.info;
     var single = i.units.length === 1;
@@ -451,6 +473,7 @@
       kids.push(unitSection(u, idx, S.answers[u.code], single));
     });
     kids.push(callSection());
+    if (S.saveError) kids.push(el('div', { class: 'error', role: 'alert', text: S.saveError }));
     if (S.msg) kids.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
     kids.push(el('div', { class: 'actions' }, [el('button', {
       class: 'btn', type: 'button', id: 'send', disabled: !any || S.sending,
@@ -554,28 +577,49 @@
       if (!phoneOk(S.phone)) { S.msg = t('badPhone'); return render(); }
       phone = digits(S.phone);
     }
-    S.sending = true;
-    S.msg = '';
-    render();
-    api({ action: 'submit', t: S.t, answers: answers, callMe: S.callMe, phone: phone }).then(function (res) {
-      S.sending = false;
+    // The thank-you shows at once and the answer is saved in the background, one save after another. The page
+    // says "Sending your feedback…" until the save is confirmed. If it fails, the form comes back with the
+    // answers still filled in and a message, so the client can send again.
+    var payload = { action: 'submit', t: S.t, answers: answers, callMe: S.callMe, phone: phone };
+    var mine = ++S.saveNo;
+    S.low = low || S.callMe;
+    S.saving = true;
+    S.saveError = '';
+    go('thanks');
+    S.saveQueue = (S.saveQueue || Promise.resolve()).then(function () { return save(payload, 0); }).then(function (res) {
+      if (mine !== S.saveNo) return;
+      S.saving = false;
       if (res.ok) {
-        S.low = low || S.callMe;
         answers.forEach(function (x) { S.answers[x.code].before = true; });
-        return go('thanks');
+        if (S.view === 'thanks') render();
+        return;
       }
       if (res.error === 'closed') return go('closed');
       if (res.error === 'link') { S.errCode = 'link'; return go('error'); }
-      S.msg = errText(res.error);
-      render();
+      S.saveError = t('notSent') + ' ' + errText(res.error);
+      if (S.view === 'thanks') go('form');
+    });
+  }
+
+  // One more try after a short wait if the connection or the server had a problem.
+  function save(payload, tries) {
+    return api(payload, true).then(function (res) {
+      if (res.ok || tries >= 1 || (res.error !== 'server' && res.error !== 'offline')) return res;
+      return new Promise(function (done) { setTimeout(done, 2500); }).then(function () { return save(payload, tries + 1); });
     });
   }
 
   function thanksView() {
     var i = S.info;
-    app.appendChild(withTestNote(message('ok', t('thanks'), [S.low ? t('sorry', { h: i.caseHours || 48 }) : t('received')], [
+    var lines = [];
+    if (S.low) lines.push(t('sorry', { h: i.caseHours || 48 }));
+    if (S.saving) lines.push(el('p', { class: 'saving', role: 'status', text: t('savingNow') }));
+    else if (!S.low) lines.push(t('received'));
+    var card = withTestNote(message('ok', t('thanks'), lines, [
       el('button', { class: 'btn plain', type: 'button', text: t('change'), onclick: function () { go('form'); } })
-    ], 'done'), i.test));
+    ], 'done'), i.test);
+    card.setAttribute('data-saved', S.saving ? 'no' : 'yes');
+    app.appendChild(card);
     app.appendChild(urgentLine());
   }
 

@@ -322,7 +322,7 @@ export function createEnv({ owner = 'abhi@example.com', ui = true } = {}) {
     setViewer(email) { viewer.email = email; },
     /** Runs a Code.gs function as a fresh execution, like Apps Script does. */
     run(fn, ...args) {
-      vm.runInContext('BOOK_ = null; SETTINGS_CACHE_ = null;', ctx);
+      vm.runInContext('BOOK_ = null; SETTINGS_CACHE_ = null; CASES_URL_ = \'\';', ctx);
       return ctx[fn](...args);
     },
     eval(expr) { return vm.runInContext(expr, ctx); },
