@@ -107,6 +107,20 @@ try {
   check(await p.isChecked('#rate0-4'), 'the face tapped in the email is preselected');
   check(env.rows('Responses').length === 0, 'opening the link saves nothing (safe from email scanners)');
   await shot(p, 'page-1-opened.png');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
+    const d = await ctx.newPage();
+    d.on('pageerror', (e) => errors.push(e.message));
+    d.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await d.goto(linkOf(single).replace(/&r=\d$/, '') + '&r=4');
+    await d.waitForSelector('h1');
+    await d.screenshot({ path: path.join(out, 'desktop-form.png') });
+    await d.goto(WORKER + '/');
+    await d.waitForSelector('h1');
+    check(/feedback link/.test(await d.textContent('h1')), 'the bare page address explains how to use the link');
+    await d.screenshot({ path: path.join(out, 'desktop-nolink.png') });
+    await ctx.close();
+  }
   await p.click('label[for="rate0-1"]');
   await p.click('label[for="area0-night"]');
   await p.click('label[for="area0-guards"]');

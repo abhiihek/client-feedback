@@ -6,7 +6,7 @@
 
   var T = {
     en: {
-      tagline: 'Security service feedback',
+      tagline: 'Client feedback',
       loading: 'Loading…',
       qOne: 'How is our security service at {unit}?',
       qMany: 'How is our security service at your {n} sites?',
@@ -15,6 +15,7 @@
       answeredBefore: 'You answered before. You can change your answer and send it again.',
       r4: 'Excellent', r3: 'Good', r2: 'Average', r1: 'Poor',
       whatAttention: 'What needs attention?',
+      tickAll: 'Tick all that apply.',
       tellMore: 'Tell us more (optional)',
       addComment: 'Add a comment (optional)',
       comment: 'Comment (optional)',
@@ -29,7 +30,7 @@
       sending: 'Sending…',
       pickRating: 'Please choose a rating first.',
       badPhone: 'Please enter a phone number we can call, for example 98450 12345.',
-      thanks: 'Thank you!',
+      thanks: 'Thank you for your feedback',
       received: 'Your feedback has reached our team.',
       sorry: 'We are sorry it is not right. Our team will call you within {h} hours and fix it.',
       change: 'Change my answer',
@@ -48,7 +49,8 @@
       callBackHint: 'Leave blank to use the number ending {d}.',
       sendNow: 'Send now',
       describe: 'Please describe the issue.',
-      urgentSent: 'Sent. Our team has been alerted and will call you back.',
+      urgentSentTitle: 'Your report has been sent',
+      urgentSent: 'Our team has been alerted and will call you back.',
       stillCall: 'If it cannot wait, call {p}.',
       back: 'Back to feedback',
       closedTitle: 'This feedback round has closed',
@@ -62,6 +64,7 @@
       tryAgain: 'Try again',
       noLinkTitle: 'Please use your feedback link',
       noLink: 'Open the link in our email to give feedback.',
+      noLinkWhy: 'Each client gets a personal link by email, so only they can answer for their sites.',
       test: 'Test link: answers are saved as test data.',
       fixedQ: 'Is the issue at {unit} fixed now?',
       reported: 'You told us about it on {date}.',
@@ -77,7 +80,7 @@
       stillWorking: 'Our team is still working on this issue. We will ask you once it is fixed.'
     },
     kn: {
-      tagline: 'ಭದ್ರತಾ ಸೇವೆಯ ಪ್ರತಿಕ್ರಿಯೆ',
+      tagline: 'ಗ್ರಾಹಕರ ಪ್ರತಿಕ್ರಿಯೆ',
       loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
       qOne: '{unit} ನಲ್ಲಿ ನಮ್ಮ ಭದ್ರತಾ ಸೇವೆ ಹೇಗಿದೆ?',
       qMany: 'ನಿಮ್ಮ {n} ಸ್ಥಳಗಳಲ್ಲಿ ನಮ್ಮ ಭದ್ರತಾ ಸೇವೆ ಹೇಗಿದೆ?',
@@ -86,6 +89,7 @@
       answeredBefore: 'ನೀವು ಹಿಂದೆ ಉತ್ತರಿಸಿದ್ದೀರಿ. ಉತ್ತರವನ್ನು ಬದಲಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಬಹುದು.',
       r4: 'ಅತ್ಯುತ್ತಮ', r3: 'ಉತ್ತಮ', r2: 'ಸಾಧಾರಣ', r1: 'ಕಳಪೆ',
       whatAttention: 'ಯಾವುದನ್ನು ಸರಿಪಡಿಸಬೇಕು?',
+      tickAll: 'ಅನ್ವಯವಾಗುವ ಎಲ್ಲವನ್ನೂ ಆಯ್ಕೆಮಾಡಿ.',
       tellMore: 'ಇನ್ನಷ್ಟು ತಿಳಿಸಿ (ಐಚ್ಛಿಕ)',
       addComment: 'ಅಭಿಪ್ರಾಯ ಸೇರಿಸಿ (ಐಚ್ಛಿಕ)',
       comment: 'ಅಭಿಪ್ರಾಯ (ಐಚ್ಛಿಕ)',
@@ -105,7 +109,7 @@
       sending: 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…',
       pickRating: 'ದಯವಿಟ್ಟು ಮೊದಲು ರೇಟಿಂಗ್ ಆಯ್ಕೆಮಾಡಿ.',
       badPhone: 'ನಾವು ಕರೆ ಮಾಡಬಹುದಾದ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ, ಉದಾಹರಣೆ 98450 12345.',
-      thanks: 'ಧನ್ಯವಾದಗಳು!',
+      thanks: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು',
       received: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ನಮ್ಮ ತಂಡಕ್ಕೆ ತಲುಪಿದೆ.',
       sorry: 'ತೊಂದರೆಗಾಗಿ ಕ್ಷಮಿಸಿ. ನಮ್ಮ ತಂಡ {h} ಗಂಟೆಗಳ ಒಳಗೆ ನಿಮಗೆ ಕರೆ ಮಾಡಿ ಸರಿಪಡಿಸುತ್ತದೆ.',
       change: 'ನನ್ನ ಉತ್ತರ ಬದಲಿಸಿ',
@@ -124,7 +128,8 @@
       callBackHint: '{d} ರಲ್ಲಿ ಕೊನೆಗೊಳ್ಳುವ ಸಂಖ್ಯೆ ಬಳಸಲು ಖಾಲಿ ಬಿಡಿ.',
       sendNow: 'ಈಗಲೇ ಕಳುಹಿಸಿ',
       describe: 'ದಯವಿಟ್ಟು ಸಮಸ್ಯೆಯನ್ನು ವಿವರಿಸಿ.',
-      urgentSent: 'ಕಳುಹಿಸಲಾಗಿದೆ. ನಮ್ಮ ತಂಡಕ್ಕೆ ತಿಳಿಸಲಾಗಿದೆ, ಅವರು ನಿಮಗೆ ಮರಳಿ ಕರೆ ಮಾಡುತ್ತಾರೆ.',
+      urgentSentTitle: 'ನಿಮ್ಮ ವರದಿಯನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ',
+      urgentSent: 'ನಮ್ಮ ತಂಡಕ್ಕೆ ತಿಳಿಸಲಾಗಿದೆ, ಅವರು ನಿಮಗೆ ಮರಳಿ ಕರೆ ಮಾಡುತ್ತಾರೆ.',
       stillCall: 'ಕಾಯಲು ಸಾಧ್ಯವಿಲ್ಲದಿದ್ದರೆ {p} ಗೆ ಕರೆ ಮಾಡಿ.',
       back: 'ಪ್ರತಿಕ್ರಿಯೆಗೆ ಹಿಂತಿರುಗಿ',
       closedTitle: 'ಈ ಪ್ರತಿಕ್ರಿಯೆ ಸುತ್ತು ಮುಕ್ತಾಯವಾಗಿದೆ',
@@ -138,6 +143,7 @@
       tryAgain: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
       noLinkTitle: 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಲಿಂಕ್ ಬಳಸಿ',
       noLink: 'ಪ್ರತಿಕ್ರಿಯೆ ನೀಡಲು ನಮ್ಮ ಇಮೇಲ್‌ನಲ್ಲಿರುವ ಲಿಂಕ್ ತೆರೆಯಿರಿ.',
+      noLinkWhy: 'ಪ್ರತಿ ಗ್ರಾಹಕರಿಗೆ ಇಮೇಲ್ ಮೂಲಕ ವೈಯಕ್ತಿಕ ಲಿಂಕ್ ಬರುತ್ತದೆ, ಹೀಗಾಗಿ ಅವರ ಸ್ಥಳಗಳ ಬಗ್ಗೆ ಅವರು ಮಾತ್ರ ಉತ್ತರಿಸಬಹುದು.',
       test: 'ಪರೀಕ್ಷಾ ಲಿಂಕ್: ಉತ್ತರಗಳನ್ನು ಪರೀಕ್ಷಾ ಮಾಹಿತಿಯಾಗಿ ಉಳಿಸಲಾಗುತ್ತದೆ.',
       fixedQ: '{unit} ನಲ್ಲಿನ ಸಮಸ್ಯೆ ಈಗ ಸರಿಯಾಗಿದೆಯೇ?',
       reported: 'ನೀವು {date} ರಂದು ನಮಗೆ ತಿಳಿಸಿದ್ದೀರಿ.',
@@ -155,7 +161,8 @@
   };
 
   var AREAS = ['guards', 'vacancies', 'incidents', 'operations', 'training', 'night', 'documentation', 'other'];
-  var FACES = { 4: '😀', 3: '🙂', 2: '😐', 1: '🙁' };
+  // Simple line icons for the message screens.
+  var ICONS = { ok: 'M5 12.5l4.5 4.5L19 7.5', info: 'M12 10.5v6M12 7.25v.01', warn: 'M12 6.5v7M12 17.25v.01' };
   var SCORE = { Excellent: 4, Good: 3, Average: 2, Poor: 1 };
 
   var app = document.getElementById('app');
@@ -291,8 +298,8 @@
     var focusId = document.activeElement && document.activeElement.id;
     app.textContent = '';
     var v = S.view;
-    if (v === 'loading') app.appendChild(el('p', { class: 'loading', text: t('loading') }));
-    else if (v === 'nolink') app.appendChild(message(t('noLinkTitle'), [t('noLink')]));
+    if (v === 'loading') app.appendChild(el('div', { class: 'card' }, [el('p', { class: 'loading', text: t('loading') })]));
+    else if (v === 'nolink') app.appendChild(message('info', t('noLinkTitle'), [t('noLink'), t('noLinkWhy')]));
     else if (v === 'error') app.appendChild(errorView());
     else if (v === 'closed') closedView();
     else if (v === 'form') formView();
@@ -307,28 +314,50 @@
     }
   }
 
-  function message(title, lines, extra) {
-    return el('div', { class: 'card' }, [el('h1', { text: title })].concat(lines.map(function (l) {
-      return el('p', { text: l });
-    })).concat(extra || []));
+  function icon(kind) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', ICONS[kind] || ICONS.info);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2.4');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path);
+    return el('div', { class: 'icon' + (kind === 'ok' ? ' ok' : '') }, [svg]);
+  }
+
+  // A centred card with an icon, a title, lines of text and optional buttons.
+  function message(kind, title, lines, actions, cls) {
+    var kids = [icon(kind), el('h1', { text: title })];
+    (lines || []).forEach(function (l) {
+      if (l) kids.push(typeof l === 'string' ? el('p', { text: l }) : l);
+    });
+    if (actions && actions.length) kids.push(el('div', { class: 'actions' }, actions));
+    return el('div', { class: 'card msg' + (cls ? ' ' + cls : '') }, kids);
   }
 
   function errorView() {
-    if (S.errCode === 'link') return message(t('badLinkTitle'), [t('badLink')]);
-    return message(errText(S.errCode), [], [
+    if (S.errCode === 'link') return message('warn', t('badLinkTitle'), [t('badLink')]);
+    return message('warn', errText(S.errCode), [], [
       el('button', { class: 'btn', type: 'button', text: t('tryAgain'), onclick: function () { window.location.reload(); } })
     ]);
   }
 
-  function add(node) {
-    if (node) app.appendChild(node);
-  }
-
   function testNote() {
-    return S.info && S.info.test ? el('p', { class: 'note', text: t('test') }) : null;
+    return el('p', { class: 'note', text: t('test') });
   }
 
-  function footer() {
+  function withTestNote(card, test) {
+    if (test) card.insertBefore(testNote(), card.firstChild);
+    return card;
+  }
+
+  function urgentLine() {
     var i = S.info || {};
     return el('div', { class: 'foot' }, [
       el('p', null, [
@@ -336,16 +365,20 @@
         i.urgentPhone ? el('a', { href: 'tel:' + digits(i.urgentPhone), text: t('callP', { p: i.urgentPhone }) }) : null,
         i.urgentPhone ? ' ' + t('or') + ' ' : '',
         el('button', { class: 'link', type: 'button', text: t('reportHere'), onclick: function () { go('urgent'); } })
-      ]),
-      el('p', { text: t('privacy', { d: i.keepDays || 90 }) })
+      ])
     ]);
+  }
+
+  function privacyLine() {
+    var i = S.info || {};
+    return el('p', { class: 'fine', text: t('privacy', { d: i.keepDays || 90 }) });
   }
 
   function closedView() {
     var i = S.info;
-    add(testNote());
-    app.appendChild(message(t('closedTitle'), [t('closed')].concat(i.officePhone ? [t('callOffice', { p: i.officePhone })] : [])));
-    app.appendChild(footer());
+    var lines = [t('closed')].concat(i.officePhone ? [t('callOffice', { p: i.officePhone })] : []);
+    app.appendChild(withTestNote(message('info', t('closedTitle'), lines), i.test));
+    app.appendChild(urgentLine());
   }
 
   function formView() {
@@ -353,52 +386,58 @@
     var single = i.units.length === 1;
     var any = false;
     var before = false;
-    add(testNote());
-    app.appendChild(el('h1', { text: single ? t('qOne', { unit: i.units[0].name }) : t('qMany', { n: i.units.length }) }));
-    app.appendChild(el('p', { class: 'lead', text: t('lead') + (single ? '' : ' ' + t('rateEach')) }));
-    i.units.forEach(function (u, idx) {
+    i.units.forEach(function (u) {
       var a = S.answers[u.code];
       if (a.rating) any = true;
       if (a.before) before = true;
-      app.appendChild(unitCard(u, idx, a, single));
     });
-    if (before) app.insertBefore(el('p', { class: 'note', text: t('answeredBefore') }), app.children[1] || null);
-    app.appendChild(callCard());
-    if (S.msg) app.appendChild(el('div', { class: 'error', role: 'alert', text: S.msg }));
-    app.appendChild(el('button', {
+    var kids = [];
+    if (i.test) kids.push(testNote());
+    kids.push(el('h1', { text: single ? t('qOne', { unit: i.units[0].name }) : t('qMany', { n: i.units.length }) }));
+    kids.push(el('p', { class: 'lead', text: t('lead') + (single ? '' : ' ' + t('rateEach')) }));
+    if (before) kids.push(el('p', { class: 'note', text: t('answeredBefore') }));
+    i.units.forEach(function (u, idx) {
+      kids.push(unitSection(u, idx, S.answers[u.code], single));
+    });
+    kids.push(callSection());
+    if (S.msg) kids.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
+    kids.push(el('div', { class: 'actions' }, [el('button', {
       class: 'btn', type: 'button', id: 'send', disabled: !any || S.sending,
       text: S.sending ? t('sending') : t('send'), onclick: submit
-    }));
-    app.appendChild(footer());
+    })]));
+    kids.push(privacyLine());
+    app.appendChild(el('div', { class: 'card' }, kids));
+    app.appendChild(urgentLine());
   }
 
-  function unitCard(u, idx, a, single) {
+  function unitSection(u, idx, a, single) {
     var name = 'rate' + idx;
-    var faces = el('div', { class: 'faces' }, [4, 3, 2, 1].map(function (r) {
+    var scale = el('div', { class: 'scale' }, [4, 3, 2, 1].map(function (r) {
       var id = name + '-' + r;
-      return el('div', { class: 'face' }, [
+      return el('div', { class: 'opt' }, [
         el('input', {
           type: 'radio', name: name, id: id, value: r, checked: a.rating === r,
           onchange: function () { a.rating = r; S.msg = ''; render(); }
         }),
-        el('label', { for: id }, [el('span', { class: 'e', 'aria-hidden': 'true', text: FACES[r] }), t('r' + r)])
+        el('label', { for: id, text: t('r' + r) })
       ]);
     }));
     var kids = [el('fieldset', null, [
       el('legend', { text: u.name, class: single ? 'vh' : '' }),
-      faces
+      scale
     ])];
     if (a.rating && a.rating <= 2) {
       kids.push(el('div', { class: 'more' }, [
-        el('h3', { text: t('whatAttention') }),
+        el('h2', { text: t('whatAttention') }),
+        el('p', { class: 'hint', text: t('tickAll') }),
         el('div', { class: 'areas' }, AREAS.map(function (k) {
           var id = 'area' + idx + '-' + k;
-          return el('div', { class: 'chip' }, [
+          return el('label', { class: 'cb', for: id }, [
             el('input', {
               type: 'checkbox', id: id, checked: Boolean(a.areas[k]),
               onchange: function (e) { if (e.target.checked) a.areas[k] = true; else delete a.areas[k]; }
             }),
-            el('label', { for: id, text: t('a_' + k) })
+            el('span', { text: t('a_' + k) })
           ]);
         })),
         commentField(idx, a, t('tellMore'))
@@ -407,7 +446,7 @@
       kids.push(el('div', { class: 'more' }, [a.open || a.comment ? commentField(idx, a, t('comment')) :
         el('button', { class: 'link', type: 'button', text: t('addComment'), onclick: function () { a.open = true; render(); } })]));
     }
-    return el('div', { class: 'card' }, kids);
+    return el('div', { class: 'section' }, kids);
   }
 
   function commentField(idx, a, label) {
@@ -418,11 +457,11 @@
     ]);
   }
 
-  function callCard() {
+  function callSection() {
     var i = S.info;
-    var kids = [el('label', { class: 'check' }, [
+    var kids = [el('label', { class: 'cb', for: 'callme' }, [
       el('input', { type: 'checkbox', id: 'callme', checked: S.callMe, onchange: function (e) { S.callMe = e.target.checked; render(); } }),
-      el('span', { text: t('callMe') })
+      el('span', null, [el('strong', { text: t('callMe') })])
     ])];
     if (S.callMe) {
       if (i.phoneOnFile && !S.otherPhone) {
@@ -440,7 +479,7 @@
         ]));
       }
     }
-    return el('div', { class: 'card' }, kids);
+    return el('div', { class: 'section' }, kids);
   }
 
   function submit() {
@@ -483,30 +522,27 @@
 
   function thanksView() {
     var i = S.info;
-    add(testNote());
-    app.appendChild(el('div', { class: 'card done' }, [
-      el('div', { class: 'big', 'aria-hidden': 'true', text: S.low ? '🙏' : '✅' }),
-      el('h1', { text: t('thanks') }),
-      el('p', { text: S.low ? t('sorry', { h: i.caseHours || 48 }) : t('received') }),
+    app.appendChild(withTestNote(message('ok', t('thanks'), [S.low ? t('sorry', { h: i.caseHours || 48 }) : t('received')], [
       el('button', { class: 'btn plain', type: 'button', text: t('change'), onclick: function () { go('form'); } })
-    ]));
-    app.appendChild(footer());
+    ], 'done'), i.test));
+    app.appendChild(urgentLine());
   }
 
   function urgentView() {
     var i = S.info;
     var u = S.urgent;
-    add(testNote());
-    app.appendChild(el('h1', { text: t('urgentTitle') }));
+    var kids = [];
+    if (i.test) kids.push(testNote());
+    kids.push(el('h1', { text: t('urgentTitle') }));
     if (i.urgentPhone) {
-      app.appendChild(el('div', { class: 'card' }, [
-        el('p', { text: t('fastest') }),
+      kids.push(el('p', { class: 'lead', text: t('fastest') }));
+      kids.push(el('div', { class: 'actions tight' }, [
         el('a', { class: 'btn call', href: 'tel:' + digits(i.urgentPhone), text: t('callNow', { p: i.urgentPhone }) })
       ]));
     }
-    var kids = [el('p', { text: t('orTell') })];
+    var form = [el('p', { class: 'q', text: t('orTell') })];
     if (i.units.length > 1) {
-      kids.push(el('div', { class: 'field' }, [
+      form.push(el('div', { class: 'field' }, [
         el('label', { for: 'usite', text: t('whichSite') }),
         el('select', { id: 'usite', onchange: function (e) { u.code = e.target.value; } }, i.units.map(function (x) {
           var o = el('option', { value: x.code, text: x.name });
@@ -515,21 +551,26 @@
         }))
       ]));
     }
-    kids.push(el('div', { class: 'field' }, [
+    form.push(el('div', { class: 'field' }, [
       el('label', { for: 'utext', text: t('happening') }),
       el('textarea', { id: 'utext', maxlength: '1000', value: u.text, oninput: function (e) { u.text = e.target.value; } })
     ]));
-    kids.push(el('div', { class: 'field' }, [
+    form.push(el('div', { class: 'field' }, [
       el('label', { for: 'uphone', text: t('callBack') }),
+      i.phoneOnFile ? el('p', { class: 'hint', text: t('callBackHint', { d: i.phoneOnFile }) }) : null,
       el('input', { type: 'tel', id: 'uphone', inputmode: 'tel', autocomplete: 'tel', maxlength: '20', value: u.phone,
-        oninput: function (e) { u.phone = e.target.value; } }),
-      i.phoneOnFile ? el('p', { class: 'hint', text: t('callBackHint', { d: i.phoneOnFile }) }) : null
+        oninput: function (e) { u.phone = e.target.value; } })
     ]));
-    if (S.msg) kids.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
-    kids.push(el('button', { class: 'btn', type: 'button', id: 'usend', disabled: S.sending,
-      text: S.sending ? t('sending') : t('sendNow'), onclick: sendUrgent }));
+    if (S.msg) form.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
+    form.push(el('div', { class: 'actions' }, [el('button', { class: 'btn', type: 'button', id: 'usend', disabled: S.sending,
+      text: S.sending ? t('sending') : t('sendNow'), onclick: sendUrgent })]));
+    kids.push(el('div', { class: 'section' }, form));
     app.appendChild(el('div', { class: 'card' }, kids));
-    if (!i.closed) app.appendChild(el('p', null, [el('button', { class: 'link', type: 'button', text: t('back'), onclick: function () { go('form'); } })]));
+    if (!i.closed) {
+      app.appendChild(el('div', { class: 'foot' }, [el('p', null, [
+        el('button', { class: 'link', type: 'button', text: t('back'), onclick: function () { go('form'); } })
+      ])]));
+    }
   }
 
   function sendUrgent() {
@@ -552,13 +593,10 @@
 
   function urgentDoneView() {
     var i = S.info;
-    add(testNote());
-    app.appendChild(el('div', { class: 'card done' }, [
-      el('div', { class: 'big', 'aria-hidden': 'true', text: '✅' }),
-      el('h1', { text: t('urgentSent') }),
-      i.urgentPhone ? el('p', null, [el('a', { href: 'tel:' + digits(i.urgentPhone), text: t('stillCall', { p: i.urgentPhone }) })]) : null,
-      i.closed ? null : el('button', { class: 'btn plain', type: 'button', text: t('back'), onclick: function () { go('form'); } })
-    ]));
+    var lines = [t('urgentSent')];
+    if (i.urgentPhone) lines.push(el('p', null, [el('a', { href: 'tel:' + digits(i.urgentPhone), text: t('stillCall', { p: i.urgentPhone }) })]));
+    var actions = i.closed ? [] : [el('button', { class: 'btn plain', type: 'button', text: t('back'), onclick: function () { go('form'); } })];
+    app.appendChild(withTestNote(message('ok', t('urgentSentTitle'), lines, actions, 'done'), i.test));
   }
 
   function confirmView() {
@@ -566,26 +604,27 @@
     var info = c.info;
     if (!info.canAnswer) {
       var line = info.answered ? t('already') : info.status === 'Closed' ? t('issueClosed') : t('stillWorking');
-      app.appendChild(message(info.unit, [line].concat(info.officePhone ? [t('callOffice', { p: info.officePhone })] : [])));
+      app.appendChild(message('info', info.unit, [line].concat(info.officePhone ? [t('callOffice', { p: info.officePhone })] : [])));
       return;
     }
-    app.appendChild(el('h1', { text: t('fixedQ', { unit: info.unit }) }));
-    if (info.opened) app.appendChild(el('p', { class: 'lead', text: t('reported', { date: info.opened }) }));
-    var kids = [el('div', { class: 'two', role: 'group' }, [
-      el('button', { class: 'btn' + (c.answer === 'yes' ? '' : ' plain'), type: 'button', id: 'cyes', 'aria-pressed': String(c.answer === 'yes'),
+    var kids = [el('h1', { text: t('fixedQ', { unit: info.unit }) })];
+    if (info.opened) kids.push(el('p', { class: 'lead', text: t('reported', { date: info.opened }) }));
+    var sec = [el('div', { class: 'two', role: 'group' }, [
+      el('button', { class: 'btn plain', type: 'button', id: 'cyes', 'aria-pressed': String(c.answer === 'yes'),
         text: t('yes'), onclick: function () { c.answer = 'yes'; S.msg = ''; render(); } }),
-      el('button', { class: 'btn' + (c.answer === 'no' ? '' : ' plain'), type: 'button', id: 'cno', 'aria-pressed': String(c.answer === 'no'),
+      el('button', { class: 'btn plain', type: 'button', id: 'cno', 'aria-pressed': String(c.answer === 'no'),
         text: t('no'), onclick: function () { c.answer = 'no'; S.msg = ''; render(); } })
     ])];
     if (c.answer === 'no') {
-      kids.push(el('div', { class: 'field' }, [
+      sec.push(el('div', { class: 'field' }, [
         el('label', { for: 'cnote', text: t('stillWrong') }),
         el('textarea', { id: 'cnote', maxlength: '500', value: c.comment, oninput: function (e) { c.comment = e.target.value; } })
       ]));
     }
-    if (S.msg) kids.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
-    kids.push(el('button', { class: 'btn', type: 'button', id: 'csend', disabled: !c.answer || S.sending,
-      text: S.sending ? t('sending') : t('sendAnswer'), onclick: sendConfirm }));
+    if (S.msg) sec.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
+    sec.push(el('div', { class: 'actions' }, [el('button', { class: 'btn', type: 'button', id: 'csend', disabled: !c.answer || S.sending,
+      text: S.sending ? t('sending') : t('sendAnswer'), onclick: sendConfirm })]));
+    kids.push(el('div', { class: 'section' }, sec));
     app.appendChild(el('div', { class: 'card' }, kids));
   }
 
@@ -610,10 +649,6 @@
   function confirmDoneView() {
     var c = S.confirm;
     var text = c.result === 'yes' ? t('confirmYes') : c.result === 'no' ? t('confirmNo') : t('already');
-    app.appendChild(el('div', { class: 'card done' }, [
-      el('div', { class: 'big', 'aria-hidden': 'true', text: c.result === 'no' ? '🙏' : '✅' }),
-      el('h1', { text: t('thanks') }),
-      el('p', { text: text })
-    ]));
+    app.appendChild(message(c.result === 'no' ? 'info' : 'ok', t('thanks'), [text], [], 'done'));
   }
 })();

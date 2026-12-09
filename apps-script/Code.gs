@@ -1225,39 +1225,39 @@ function requestEmail_(s, rows, reminder, isTest) {
     'How is our security service at ' + where + '?';
 
   const button = function (href, label) {
-    return '<a href="' + esc_(href) + '" style="display:inline-block;padding:11px 16px;margin:4px 6px 4px 0;' +
-      'border:1px solid #c4cdd5;border-radius:8px;color:#102a43;text-decoration:none;font-weight:bold;' +
-      'font-size:15px;background:#ffffff">' + label + '</a>';
+    return '<a href="' + esc_(href) + '" style="display:inline-block;width:116px;padding:11px 0;margin:4px 8px 4px 0;' +
+      'border:1px solid #9aa4b2;border-radius:6px;color:#1c2e51;text-decoration:none;font-weight:bold;' +
+      'font-size:15px;text-align:center;background:#ffffff">' + label + '</a>';
   };
   let choose;
   if (single) {
-    choose = '<p style="margin:18px 0 6px">Tap one to answer:</p><p style="margin:0 0 16px">' +
-      button(link + '&r=4', '&#128512; Excellent') + button(link + '&r=3', '&#128578; Good') + '<br>' +
-      button(link + '&r=2', '&#128528; Average') + button(link + '&r=1', '&#128577; Poor') + '</p>';
+    choose = '<p style="margin:20px 0 6px;font-weight:bold">How is our security service at ' + esc_(units[0]) + '?</p>' +
+      '<p style="margin:0 0 4px;color:#4b5563;font-size:14px">Choose one:</p><p style="margin:0 0 18px">' +
+      button(link + '&r=4', 'Excellent') + button(link + '&r=3', 'Good') + '<br>' +
+      button(link + '&r=2', 'Average') + button(link + '&r=1', 'Poor') + '</p>';
   } else {
     const shown = units.slice(0, 15).map(function (u) { return '<li>' + esc_(u) + '</li>'; }).join('');
     const more = units.length > 15 ? '<li>and ' + (units.length - 15) + ' more</li>' : '';
-    choose = '<ul style="margin:8px 0 16px;padding-left:20px">' + shown + more + '</ul><p style="margin:0 0 16px">' +
-      '<a href="' + esc_(link) + '" style="display:inline-block;padding:12px 20px;border-radius:8px;' +
-      'background:#1b4f72;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px">' +
-      'Give feedback, about a minute</a></p>';
+    choose = '<ul style="margin:8px 0 18px;padding-left:20px">' + shown + more + '</ul><p style="margin:0 0 18px">' +
+      '<a href="' + esc_(link) + '" style="display:inline-block;padding:12px 24px;border-radius:6px;' +
+      'background:#1c2e51;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px">' +
+      'Give feedback</a></p>';
   }
   const urgentLine = 'Urgent security issue? ' + (urgentPhone ? 'Call ' + esc_(urgentPhone) + ' or ' : '') +
-    '<a href="' + esc_(link + '&urgent=1') + '">report it here</a>.';
-  const html =
-    '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2933;max-width:560px">' +
+    '<a href="' + esc_(link + '&urgent=1') + '" style="color:#1c2e51">report it here</a>.';
+  const html = emailFrame_(s,
     '<p>Hello,</p>' +
     (reminder ? '<p>A gentle reminder, in case our earlier email was missed.</p>' : '') +
-    '<p>We would like to know how our security service is going at ' +
-    (single ? '<b>' + esc_(units[0]) + '</b>' : 'these sites') + '. It takes less than a minute.</p>' +
+    '<p>We would like your feedback on our security service' + (single ? '' : ' at these sites') +
+    '. It takes less than a minute.</p>' +
     choose +
     '<p>If anything is not right, our team will call you within ' + hours + ' hours and fix it.</p>' +
-    '<p style="font-size:14px;color:#3e4c59">' + urgentLine + '</p>' +
+    '<p style="font-size:14px;color:#4b5563">' + urgentLine + '</p>' +
     '<p>Thank you,<br>' + esc_(str_(s['Sender name']) || 'Stalwart Client Feedback') +
-    '<br>Stalwart People Services India Limited</p>' +
-    '<p style="font-size:12px;color:#7b8794">You are getting this email because Stalwart provides security at your site. ' +
+    '<br>Stalwart People Services India Limited</p>',
+    'You are getting this email because Stalwart provides security at your site. ' +
     'Your answers are used only to improve our service and are kept for ' + keep + ' days. ' +
-    'Reply to this email with any question.</p></div>';
+    'Reply to this email with any question.');
   const text = 'Hello,\n\n' + (reminder ? 'A gentle reminder, in case our earlier email was missed.\n\n' : '') +
     'We would like to know how our security service is going at ' + (single ? units[0] : 'these sites: ' + units.join(', ')) +
     '. It takes less than a minute:\n' + link + '\n\nIf anything is not right, our team will call you within ' + hours +
@@ -1271,20 +1271,34 @@ function confirmEmail_(s, c, isTest) {
   const link = formBase_(s) + '/?c=' + c['Confirm id'];
   const opened = c['Opened'] instanceof Date ? Utilities.formatDate(c['Opened'], TZ, 'd MMM') : 'recently';
   const subject = (isTest ? '[TEST] ' : '') + 'Is it fixed? Your feedback on ' + c['Unit'];
-  const html =
-    '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2933;max-width:560px">' +
+  const html = emailFrame_(s,
     '<p>Hello,</p><p>Thank you for telling us about the issue at <b>' + esc_(c['Unit']) + '</b> on ' + esc_(opened) +
-    '. Our team has acted on it. Is it fixed now?</p><p style="margin:16px 0">' +
-    '<a href="' + esc_(link + '&a=yes') + '" style="display:inline-block;padding:11px 18px;margin:4px 8px 4px 0;border-radius:8px;' +
-    'background:#1b4f72;color:#ffffff;text-decoration:none;font-weight:bold">Yes, it is fixed</a>' +
-    '<a href="' + esc_(link + '&a=no') + '" style="display:inline-block;padding:11px 18px;margin:4px 0;border-radius:8px;' +
-    'border:1px solid #c4cdd5;color:#102a43;text-decoration:none;font-weight:bold">No, not yet</a></p>' +
+    '. Our team has acted on it. Is it fixed now?</p><p style="margin:18px 0">' +
+    '<a href="' + esc_(link + '&a=yes') + '" style="display:inline-block;padding:11px 20px;margin:4px 8px 4px 0;border-radius:6px;' +
+    'background:#1c2e51;border:1px solid #1c2e51;color:#ffffff;text-decoration:none;font-weight:bold">Yes, it is fixed</a>' +
+    '<a href="' + esc_(link + '&a=no') + '" style="display:inline-block;padding:11px 20px;margin:4px 0;border-radius:6px;' +
+    'border:1px solid #9aa4b2;color:#1c2e51;text-decoration:none;font-weight:bold">No, not yet</a></p>' +
     '<p>Thank you,<br>' + esc_(str_(s['Sender name']) || 'Stalwart Client Feedback') +
-    '<br>Stalwart People Services India Limited</p></div>';
+    '<br>Stalwart People Services India Limited</p>',
+    'Reply to this email with any question.');
   const text = 'Hello,\n\nThank you for telling us about the issue at ' + c['Unit'] + ' on ' + opened +
     '. Our team has acted on it. Is it fixed now? Please tell us here:\n' + link +
     '\n\nThank you,\n' + (str_(s['Sender name']) || 'Stalwart Client Feedback') + '\nStalwart People Services India Limited';
   return { to: c['Client email'], subject: subject, html: html, text: text };
+}
+
+// The plain company frame around every client email: logo, body, small print.
+function emailFrame_(s, body, small) {
+  const base = formBase_(s);
+  const logo = /^https?:\/\//.test(base) ?
+    '<img src="' + esc_(base + '/logo.png') + '" alt="Stalwart" width="114" height="36" style="display:block;border:0;height:36px;width:114px">' :
+    '<b style="font-size:18px;color:#1c2e51">Stalwart</b>';
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2933;max-width:560px">' +
+    '<div style="border-top:4px solid #071831;border-bottom:1px solid #d6dce4;padding:14px 0 12px;margin:0 0 18px">' + logo + '</div>' +
+    body +
+    '<div style="border-top:1px solid #e6eaef;margin-top:22px;padding-top:12px;font-size:12px;line-height:1.5;color:#6b7280">' +
+    esc_(small) + '<br>Stalwart People Services India Limited &middot; ' +
+    '<a href="https://stalwartgroup.com/" style="color:#6b7280">stalwartgroup.com</a></div></div>';
 }
 
 function alertCase_(s, c) {
