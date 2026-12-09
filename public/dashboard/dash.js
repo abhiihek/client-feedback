@@ -197,11 +197,29 @@
 
   // ---------------------------------------------------------------- data
   function api(body) {
+    // Never wait for ever: the Worker gives up on Google after 25 seconds, the page after 35.
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 35000) : 0;
     return fetch('/api', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin',
+      signal: ctrl ? ctrl.signal : undefined,
     }).then(function (r) {
       return r.json().catch(function () { return { ok: false, error: 'server' }; });
-    }).catch(function () { return { ok: false, error: 'offline' }; });
+    }).catch(function (err) {
+      return { ok: false, error: err && err.name === 'AbortError' ? 'slow' : 'offline' };
+    }).then(function (res) { clearTimeout(timer); return res; });
+  }
+
+  // The last numbers stay on this device, so the dashboard opens at once next time and then refreshes.
+  // Signing out, or a session that has ended, removes them.
+  var CACHE_KEY = 'fb-dash-v1';
+  function saveCache(data) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) { /* full or blocked */ } }
+  function clearCache() { try { localStorage.removeItem(CACHE_KEY); } catch (e) { /* blocked */ } }
+  function readCache() {
+    try {
+      var d = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      return d && d.v === 1 && Array.isArray(d.rounds) && Date.now() - d.generated < 7 * DAYMS ? d : null;
+    } catch (e) { return null; }
   }
 
   function setData(data) {
@@ -218,12 +236,21 @@
         setData(res.data);
         render();
         window.scrollTo(0, y);
+        saveCache(res.data);
         return true;
       }
-      if (res.error === 'signin') { D = null; signInScreen(); return false; }
+      if (res.error === 'signin') { D = null; clearCache(); signInScreen(); return false; }
       if (res.error === 'bad') { oneStepLeft(); return false; }
-      if (D) { toast('Could not refresh just now. Showing the last numbers.'); return false; }
-      problem('The dashboard did not load', 'Check your connection, then try again.');
+      if (D) {
+        toast(res.error === 'slow' ? 'Google is slow right now. Showing the numbers from ' + time(NOW) + '.' :
+          'Could not refresh just now. Showing the last numbers.');
+        return false;
+      }
+      if (res.error === 'slow') {
+        problem('Google is taking longer than usual', 'The numbers come from the Google Sheet, which is slow to answer right now. Please try again in a minute.');
+      } else {
+        problem('The dashboard did not load', 'Check your connection, then try again.');
+      }
       return false;
     });
   }
@@ -255,6 +282,10 @@
       el('div', { class: 'sk-kpis' }, [0, 1, 2, 3].map(function () { return el('div', { class: 'sk sk-kpi' }); })),
       el('div', { class: 'sk-cols' }, [el('div', { class: 'sk sk-card' }), el('div', { class: 'sk sk-card' })]),
     ]));
+    var box = app.lastChild;
+    setTimeout(function () {
+      if (box.parentNode === app) box.insertBefore(el('p', { class: 'sk-note', role: 'status', text: 'Getting the latest numbers from the Google Sheet. This can take a few seconds.' }), box.firstChild);
+    }, 4000);
   }
 
   function shell(kids) {
@@ -345,6 +376,7 @@
   }
 
   function signOut() {
+    clearCache();
     api({ action: 'dashSignOut' }).then(function () { D = null; signInScreen('You are signed out.'); });
   }
 
@@ -917,5 +949,12 @@
   // ---------------------------------------------------------------- start
   if (params.get('demo') === '1') loadDemo();
   else if (/^[0-9a-f]{64}$/.test(params.get('k') || '')) linkScreen(params.get('k'));
-  else load(false);
+  else {
+    var cached = readCache();
+    if (cached) { setData(cached); render(); }
+    var waiting = true;
+    load(false).then(function () { waiting = false; });
+    // Signed out is answered at once; only a real wait for the numbers shows the loading shapes.
+    if (!cached) setTimeout(function () { if (waiting && !D) loading(); }, 600);
+  }
 })();

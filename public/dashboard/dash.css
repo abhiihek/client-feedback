@@ -250,5 +250,6 @@ details summary { cursor: pointer; color: var(--text-2); font-size: 13.5px; marg
 .sk-cols { display: grid; gap: 14px; grid-template-columns: 1fr; }
 @media (min-width: 860px) { .sk-cols { grid-template-columns: 1fr 1fr; } }
 .sk-card { height: 240px; border-radius: 12px; }
+.sk-note { margin: 0 0 14px; color: var(--text-2); font-size: 14px; }
 @keyframes pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .sk, .btn.spin .ic { animation: none; } }

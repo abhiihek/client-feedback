@@ -16,6 +16,8 @@ const ACTIONS = new Set(['load', 'submit', 'urgent', 'confirmLoad', 'confirm', '
 const MAX_BODY = 16 * 1024;
 const COOKIE = 'fbdash';
 const SESSION_SECONDS = 30 * 24 * 3600;
+// The dashboard gives up on a slow answer from Google and says so, instead of loading for ever.
+const DASH_TIMEOUT_MS = 25000;
 
 export default {
   async fetch(request, env) {
@@ -51,22 +53,29 @@ async function api(request, env, url) {
   // The dashboard session comes only from the cookie, never from the page.
   delete body.session;
   if (body.action === 'dash' || body.action === 'dashSignOut') body.session = readCookie(request, COOKIE);
+  // Signed out: say so at once, without waiting for Google.
+  if (body.action === 'dash' && !body.session) return json({ ok: false, error: 'signin' });
+  if (body.action === 'dashSignOut' && !body.session) return json({ ok: true }, 200, { 'set-cookie': sessionCookie(url, '', 0) });
 
-  let res;
+  const dash = body.action === 'dash';
+  const limit = Number(env.DASH_TIMEOUT_MS) > 0 ? Number(env.DASH_TIMEOUT_MS) : DASH_TIMEOUT_MS;
+  let reply;
   try {
     // Apps Script answers a POST with a redirect to the result; fetch follows it.
-    res = await fetch(env.APPS_SCRIPT_URL, {
+    const res = await fetch(env.APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'content-type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(body),
       redirect: 'follow',
+      signal: dash ? AbortSignal.timeout(limit) : undefined,
     });
+    reply = await res.text();
   } catch {
-    return json({ ok: false, error: 'server' }, 502);
+    return dash ? json({ ok: false, error: 'slow' }, 504) : json({ ok: false, error: 'server' }, 502);
   }
   let out;
   try {
-    out = JSON.parse(await res.text());
+    out = JSON.parse(reply);
   } catch {
     return json({ ok: false, error: 'server' }, 502);
   }

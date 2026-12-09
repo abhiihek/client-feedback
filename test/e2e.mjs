@@ -29,6 +29,8 @@ check(env.outbox.length === 2 && env.outbox.every((m) => /^dummy[12]@example\.or
 const pending = new Map();
 let calls = 0;
 let failSubmits = 0;
+let slowDash = false;
+const DASH_LIMIT_MS = 3000;
 const SLOW_SAVE_MS = 1500;
 const gas = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -36,7 +38,8 @@ const gas = http.createServer((req, res) => {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
-      const isSubmit = JSON.parse(body).action === 'submit';
+      const action = JSON.parse(body).action;
+      const isSubmit = action === 'submit';
       if (isSubmit && failSubmits > 0) {
         failSubmits--;
         res.writeHead(500);
@@ -51,7 +54,7 @@ const gas = http.createServer((req, res) => {
         pending.set(id, result);
         res.writeHead(302, { location: `http://127.0.0.1:${GAS_PORT}/echo?k=${id}` });
         res.end();
-      }, isSubmit ? SLOW_SAVE_MS : 0);
+      }, isSubmit ? SLOW_SAVE_MS : action === 'dash' && slowDash ? DASH_LIMIT_MS + 1500 : 0);
     });
     return;
   }
@@ -67,7 +70,7 @@ await new Promise((r) => gas.listen(GAS_PORT, '127.0.0.1', r));
 
 // 3. The real Worker.
 const wr = spawn(path.join('node_modules', '.bin', 'wrangler'), ['dev', '--ip', '127.0.0.1', '--port', '8787',
-  '--var', `APPS_SCRIPT_URL:http://127.0.0.1:${GAS_PORT}/exec`, '--log-level', 'warn'], {
+  '--var', `APPS_SCRIPT_URL:http://127.0.0.1:${GAS_PORT}/exec`, '--var', `DASH_TIMEOUT_MS:${DASH_LIMIT_MS}`, '--log-level', 'warn'], {
   stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, detached: true,
 });
 let wrLog = '';
@@ -122,6 +125,7 @@ try {
   await p.goto(linkOf(single).replace(/&r=\d$/, '') + '&r=4');
   await p.waitForSelector('h1');
   check(await p.isChecked('#rate0-4'), 'the face tapped in the email is preselected');
+  check(await p.isVisible('#comment0') && !(await p.isVisible('#callme')), 'an optional comment box is in view, and no call-me tick');
   check(env.rows('Responses').length === 0, 'opening the link saves nothing (safe from email scanners)');
   await shot(p, 'page-1-opened.png');
   {
@@ -142,9 +146,6 @@ try {
   await p.click('label[for="area0-night"]');
   await p.click('label[for="area0-guards"]');
   await p.fill('#comment0', 'Night guard was not at the gate at 2 am.');
-  await p.click('#callme');
-  await p.waitForSelector('#phone');
-  await p.fill('#phone', '98450 12345');
   await shot(p, 'page-2-poor.png');
   await p.click('#send');
   await p.waitForSelector('.done', { timeout: 500 });
@@ -158,7 +159,7 @@ try {
   const resp = env.rows('Responses');
   check(resp.length === 1 && resp[0].Rating === 'Poor' && resp[0].Areas === 'Guards and supervisors, Night checks', 'the answer is saved with its areas');
   const cases = env.rows('Cases');
-  check(cases.length === 1 && cases[0].Type === 'Poor rating' && cases[0]['Client phone'] === '9845012345', 'a case opens with the call-back number');
+  check(cases.length === 1 && cases[0].Type === 'Poor rating' && /Night guard was not at the gate/.test(cases[0]['What the client said']), 'a case opens with the comment');
   check(env.outbox.some((m) => m.to === OWNER && /^\[TEST\] \[Poor rating\] Demo site A/.test(m.subject)), 'the case alert goes to the owner');
 
   // Kannada.
@@ -271,6 +272,9 @@ try {
     const short = await fetch(WORKER + '/dashboard', { redirect: 'manual' });
     check([301, 302, 307, 308].includes(short.status) && /\/dashboard\/$/.test(short.headers.get('location') || ''),
       'the short link /dashboard opens the dashboard page');
+    const askedGoogle = calls;
+    const quick = await (await fetch(WORKER + '/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'dash' }) })).json();
+    check(quick.error === 'signin' && calls === askedGoogle, 'signed out, the dashboard answers at once without asking Google');
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
     const d = await ctx.newPage();
     d.on('pageerror', (e) => errors.push(e.message));
@@ -304,6 +308,18 @@ try {
     check(/Demo site A/.test(await d.textContent('main')), 'the dashboard shows the test round');
     await d.waitForTimeout(300);
     await d.screenshot({ path: path.join(out, 'dash-4-test-round.png'), fullPage: true });
+    // Google slow: the page says so and keeps the numbers; reopening shows the last numbers at once.
+    slowDash = true;
+    await d.click('text=Refresh');
+    await d.waitForSelector('#toast:not([hidden])', { timeout: DASH_LIMIT_MS + 5000 });
+    check(/Google is slow right now/.test(await d.textContent('#toast')), 'when Google is slow, the page says so and keeps the numbers');
+    await d.reload();
+    await d.waitForSelector('.kpis', { timeout: 1500 });
+    check(/Demo site A/.test(await d.textContent('main')), 'reopening shows the last numbers at once, then refreshes');
+    await d.waitForSelector('#toast:not([hidden])', { timeout: DASH_LIMIT_MS + 5000 });
+    slowDash = false;
+    // The two deliberate time-outs show up in the console as 504s; they are expected.
+    for (let i = errors.length - 1; i >= 0; i--) if (/status of 504/.test(errors[i])) errors.splice(i, 1);
     const sid = (await ctx.cookies()).find((c) => c.name === 'fbdash');
     check(sid && sid.httpOnly && sid.sameSite === 'Strict' && sid.path === '/api', 'the session cookie is HttpOnly, SameSite=Strict, for /api only');
 
@@ -319,6 +335,7 @@ try {
     // Sign out ends the session on the server too.
     await d.click('text=Sign out');
     await d.waitForSelector('text=You are signed out.');
+    check(await d.evaluate(() => localStorage.getItem('fb-dash-v1')) === null, 'signing out removes the numbers kept on the device');
     const again = await (await fetch(WORKER + '/api', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'fbdash=' + sid.value },
       body: JSON.stringify({ action: 'dash' }) })).json();
     check(again.ok === false && again.error === 'signin', 'after sign out the old session is refused');

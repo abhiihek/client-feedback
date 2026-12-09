@@ -17,15 +17,10 @@
       whatAttention: 'What needs attention?',
       tickAll: 'Tap all that apply.',
       tellMore: 'Tell us more (optional)',
-      addComment: 'Add a comment (optional)',
       comment: 'Comment (optional)',
       a_guards: 'Guards and supervisors', a_vacancies: 'Vacancies and overtime', a_incidents: 'Incident handling',
       a_operations: 'Operations team', a_training: 'Training', a_night: 'Night checks',
       a_documentation: 'Documentation and reports', a_other: 'Something else',
-      callMe: 'Please call me about this',
-      callOnFile: 'We will call you on the number ending {d}.',
-      otherNumber: 'Use another number',
-      phone: 'Phone number',
       send: 'Send feedback',
       sending: 'Sending…',
       savingNow: 'Sending your feedback…',
@@ -101,7 +96,6 @@
       whatAttention: 'ಯಾವುದನ್ನು ಸರಿಪಡಿಸಬೇಕು?',
       tickAll: 'ಅನ್ವಯವಾಗುವ ಎಲ್ಲವನ್ನೂ ಆಯ್ಕೆಮಾಡಿ.',
       tellMore: 'ಇನ್ನಷ್ಟು ತಿಳಿಸಿ (ಐಚ್ಛಿಕ)',
-      addComment: 'ಅಭಿಪ್ರಾಯ ಸೇರಿಸಿ (ಐಚ್ಛಿಕ)',
       comment: 'ಅಭಿಪ್ರಾಯ (ಐಚ್ಛಿಕ)',
       a_guards: 'ಗಾರ್ಡ್‌ಗಳು ಮತ್ತು ಮೇಲ್ವಿಚಾರಕರು',
       a_vacancies: 'ಖಾಲಿ ಹುದ್ದೆಗಳು ಮತ್ತು ಓವರ್‌ಟೈಮ್',
@@ -111,10 +105,6 @@
       a_night: 'ರಾತ್ರಿ ತಪಾಸಣೆ',
       a_documentation: 'ದಾಖಲೆಗಳು ಮತ್ತು ವರದಿಗಳು',
       a_other: 'ಬೇರೆ ಏನಾದರೂ',
-      callMe: 'ದಯವಿಟ್ಟು ನನಗೆ ಕರೆ ಮಾಡಿ',
-      callOnFile: '{d} ರಲ್ಲಿ ಕೊನೆಗೊಳ್ಳುವ ಸಂಖ್ಯೆಗೆ ನಾವು ಕರೆ ಮಾಡುತ್ತೇವೆ.',
-      otherNumber: 'ಬೇರೆ ಸಂಖ್ಯೆ ನೀಡಿ',
-      phone: 'ಫೋನ್ ಸಂಖ್ಯೆ',
       send: 'ಪ್ರತಿಕ್ರಿಯೆ ಕಳುಹಿಸಿ',
       sending: 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…',
       savingNow: 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಯನ್ನು ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…',
@@ -201,9 +191,6 @@
     c: /^K[0-9a-f]{32}$/.test(q.c || '') ? q.c : '',
     info: null,
     answers: {},
-    callMe: false,
-    otherPhone: false,
-    phone: '',
     urgent: { code: '', text: '', phone: '' },
     confirm: { info: null, answer: q.a === 'yes' || q.a === 'no' ? q.a : '', comment: '', result: '' },
     errCode: '',
@@ -472,11 +459,10 @@
     i.units.forEach(function (u, idx) {
       kids.push(unitSection(u, idx, S.answers[u.code], single));
     });
-    kids.push(callSection());
     if (S.saveError) kids.push(el('div', { class: 'error', role: 'alert', text: S.saveError }));
     if (S.msg) kids.push(el('div', { class: 'error', role: 'alert', text: S.msg }));
     kids.push(el('div', { class: 'actions' }, [el('button', {
-      class: 'btn', type: 'button', id: 'send', disabled: !any || S.sending,
+      class: 'btn wide', type: 'button', id: 'send', disabled: !any || S.sending,
       text: S.sending ? t('sending') : t('send'), onclick: submit
     })]));
     kids.push(privacyLine());
@@ -513,47 +499,20 @@
             }),
             el('label', { for: id, text: t('a_' + k) })
           ]);
-        })),
-        commentField(idx, a, t('tellMore'))
+        }))
       ]));
-    } else if (a.rating) {
-      kids.push(el('div', { class: 'more' }, [a.open || a.comment ? commentField(idx, a, t('comment')) :
-        el('button', { class: 'link', type: 'button', text: t('addComment'), onclick: function () { a.open = true; render(); } })]));
     }
+    // An optional comment box: always in view for one site; for several sites, once that site has a rating.
+    if (single || a.rating) kids.push(commentField(idx, a, a.rating && a.rating <= 2 ? t('tellMore') : t('comment')));
     return el('div', { class: 'section' }, kids);
   }
 
   function commentField(idx, a, label) {
     var id = 'comment' + idx;
-    return el('div', { class: 'field' }, [
+    return el('div', { class: 'field comment' }, [
       el('label', { for: id, text: label }),
-      el('textarea', { id: id, maxlength: '1000', value: a.comment, oninput: function (e) { a.comment = e.target.value; } })
+      el('textarea', { id: id, rows: '3', maxlength: '1000', value: a.comment, oninput: function (e) { a.comment = e.target.value; } })
     ]);
-  }
-
-  function callSection() {
-    var i = S.info;
-    var kids = [el('label', { class: 'cb', for: 'callme' }, [
-      el('input', { type: 'checkbox', id: 'callme', checked: S.callMe, onchange: function (e) { S.callMe = e.target.checked; render(); } }),
-      el('span', null, [el('strong', { text: t('callMe') })])
-    ])];
-    if (S.callMe) {
-      if (i.phoneOnFile && !S.otherPhone) {
-        kids.push(el('p', { class: 'hint' }, [
-          t('callOnFile', { d: i.phoneOnFile }) + ' ',
-          el('button', { class: 'link', type: 'button', text: t('otherNumber'), onclick: function () { S.otherPhone = true; render(); } })
-        ]));
-      } else {
-        kids.push(el('div', { class: 'field' }, [
-          el('label', { for: 'phone', text: t('phone') }),
-          el('input', {
-            type: 'tel', id: 'phone', inputmode: 'tel', autocomplete: 'tel', maxlength: '20', value: S.phone,
-            oninput: function (e) { S.phone = e.target.value; }
-          })
-        ]));
-      }
-    }
-    return el('div', { class: 'section' }, kids);
   }
 
   function submit() {
@@ -572,17 +531,12 @@
       });
     });
     if (!answers.length) { S.msg = t('pickRating'); return render(); }
-    var phone = '';
-    if (S.callMe && (S.otherPhone || !i.phoneOnFile)) {
-      if (!phoneOk(S.phone)) { S.msg = t('badPhone'); return render(); }
-      phone = digits(S.phone);
-    }
     // The thank-you shows at once and the answer is saved in the background, one save after another. The page
     // says "Sending your feedback…" until the save is confirmed. If it fails, the form comes back with the
     // answers still filled in and a message, so the client can send again.
-    var payload = { action: 'submit', t: S.t, answers: answers, callMe: S.callMe, phone: phone };
+    var payload = { action: 'submit', t: S.t, answers: answers };
     var mine = ++S.saveNo;
-    S.low = low || S.callMe;
+    S.low = low;
     S.saving = true;
     S.saveError = '';
     go('thanks');
