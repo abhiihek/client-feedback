@@ -118,6 +118,7 @@ Cloudflare picks up page changes from GitHub by itself.
 | Form link | Address of the Cloudflare page. Every email links here |
 | Client list file | The Z1 pilot client list sheet (file id or link) |
 | Sender name | Name clients see on the email |
+| Email subject | Subject of client emails ("Your feedback on our security service"). Add {site} to name the site. Reminders start with "Reminder: " |
 | Signed by | Name and designation at the end of client emails, comma separated. Blank means Client Care Team |
 | Reply-to email | Where client replies go. Blank means you |
 | Case owner emails | Who gets new case alerts. Blank means you |

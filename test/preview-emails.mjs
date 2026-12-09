@@ -19,12 +19,12 @@ env.setSetting('Test mode', false);
 env.uiAnswers.prompt = 'Preview';
 env.uiAnswers.alert = 'YES';
 env.run('menuStartRound');
-const mails = [env.outbox[0], env.outbox.find((m) => /2 sites/.test(m.subject))];
+const mails = [env.outbox[0], env.outbox.find((m) => /these sites:/.test(m.body))];
 const fs = await import('node:fs');
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch();
 for (const m of mails) {
-  const name = /2 sites/.test(m.subject) ? 'multi' : 'single';
+  const name = /these sites:/.test(m.body) ? 'multi' : 'single';
   const html = m.htmlBody.replace(/cid:([a-z0-9]+)/g, (_, id) => 'data:image/png;base64,' +
     Buffer.from(m.inlineImages[id].getBytes()).toString('base64'));
   for (const [w, tag] of [[390, 'phone'], [1100, 'laptop']]) {

@@ -256,6 +256,13 @@ export function createEnv({ owner = 'abhi@example.com', ui = true } = {}) {
     },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      Charset: { UTF_8: 'UTF_8' },
+      // Like Apps Script: an array of signed bytes.
+      computeDigest: (alg, text) => {
+        if (alg !== 'SHA_256') throw new Error('Unknown digest ' + alg);
+        return Array.from(crypto.createHash('sha256').update(String(text), 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b));
+      },
       base64Decode: (b64) => Array.from(Buffer.from(b64, 'base64')),
       newBlob: (bytes, type, name) => ({
         bytes, type, name,
@@ -285,6 +292,8 @@ export function createEnv({ owner = 'abhi@example.com', ui = true } = {}) {
       getScriptProperties: () => ({
         getProperty: (k) => (props.has(k) ? props.get(k) : null),
         setProperty: (k, v) => props.set(k, String(v)),
+        deleteProperty: (k) => props.delete(k),
+        getProperties: () => Object.fromEntries(props),
       }),
     },
     ScriptApp: {

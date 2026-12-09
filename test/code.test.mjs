@@ -75,8 +75,8 @@ test('test emails work end to end and never reach a client', () => {
   env.run('menuSendTest');
   assert.equal(env.outbox.length, 1, 'one sample email');
   assert.equal(env.outbox[0].to, OWNER);
-  assert.equal(env.outbox[0].subject, 'How was the security service at Head Office?', 'a sample looks like a client email');
-  assert.match(env.outbox[0].body, /How was the security service at Head Office\? Please tell us here\./, 'plain-text version says the same');
+  assert.equal(env.outbox[0].subject, 'Your feedback on our security service', 'a sample looks like a client email');
+  assert.match(env.outbox[0].body, /We would value your feedback on our security service at Head Office\. Please tell us here\./, 'plain-text version says the same');
   assert.match(env.outbox[0].htmlBody, /&amp;r=4/);
 
   const t = tokenIn(env.outbox[0]);
@@ -143,7 +143,7 @@ test('client emails carry the logo inside the email, not as a web image', () => 
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
     assert.ok(bytes.length > 1000 && bytes.length < 20000);
   }
-  const single = env.outbox.find((m) => /Head Office/.test(m.subject));
+  const single = env.outbox[0];
   for (const r of [1, 2, 3, 4]) {
     assert.match(single.htmlBody, new RegExp('<img src="cid:face' + r + '"'));
     assert.match(single.htmlBody, new RegExp('[?]t=L[0-9a-f]{32}&amp;r=' + r + '"'));
@@ -163,10 +163,10 @@ test('client emails carry the logo inside the email, not as a web image', () => 
   assert.doesNotMatch(single.htmlBody, /Pune|Chennai/, 'no address unless one is set');
   const live = fresh();
   goLive(live);
-  const multi = live.outbox.find((m) => /2 sites/.test(m.subject));
+  const multi = live.outbox.find((m) => /these sites:/.test(m.body));
   assert.match(multi.htmlBody, />We value your feedback<\/div><\/td>/);
   assert.match(multi.htmlBody, /Dear Arun,/, 'the listed name matches the address');
-  assert.match(live.outbox.find((m) => /FOXCONN/.test(m.subject)).htmlBody, /Dear Sir\/Madam,/,
+  assert.match(live.outbox.find((m) => /FOXCONN/.test(m.body)).htmlBody, /Dear Sir\/Madam,/,
     'the listed name (Pradeep) is not the owner of the address');
   assert.ok(!/cid:face/.test(multi.htmlBody) && !multi.inlineImages.face4, 'faces only where there is one site');
   assert.ok(multi.inlineImages.stalwartlogo, 'the logo still goes inline');
@@ -323,7 +323,7 @@ test('a test round goes only to the dummy addresses in the Test clients tab', ()
   assert.ok(units.every((u) => u.Test === true && u['Email status'] === 'Sent'));
   assert.deepEqual(env.outbox.map((m) => m.to).sort(), ['dummy1@example.org', 'dummy2@example.org']);
   assert.ok(env.outbox.every((m) => m.subject.startsWith('[TEST] ')));
-  assert.equal(env.outbox.find((m) => m.to === 'dummy2@example.org').subject, '[TEST] How was the security service at your 2 sites?');
+  assert.equal(env.outbox.find((m) => m.to === 'dummy2@example.org').subject, '[TEST] Your feedback on our security service');
 
   const t = tokenIn(env.outbox.find((m) => m.to === 'dummy1@example.org'));
   assert.equal(env.post({ action: 'load', t }).test, true);
@@ -343,7 +343,7 @@ test('a test round goes only to the dummy addresses in the Test clients tab', ()
   env.run('tick');
   const reminder = env.outbox[env.outbox.length - 1];
   assert.equal(reminder.to, 'dummy2@example.org');
-  assert.equal(reminder.subject, '[TEST] Reminder: How was the security service at your 2 sites?');
+  assert.equal(reminder.subject, '[TEST] Reminder: Your feedback on our security service');
 
   assert.ok(env.outbox.every((m) => !/\.example$/.test(m.to)), 'no real client address is ever used');
   assert.equal(env.errors.length, 0, env.errors.join('\n'));
@@ -383,10 +383,10 @@ test('a live round starts cleanly and sends one email per client address', () =>
   assert.deepEqual(env.outbox.map((m) => m.to).sort(),
     ['anandh.g@foxconn.example', 'arun_kumar@hive.example', 'jagadish@divyasree.example']);
   const hive = env.outbox.find((m) => m.to === 'arun_kumar@hive.example');
-  assert.equal(hive.subject, 'How was the security service at your 2 sites?');
+  assert.equal(hive.subject, 'Your feedback on our security service');
   assert.match(hive.htmlBody, /THE HIVE VR[\s\S]*THE HIVE-SILA/);
   const fox = env.outbox.find((m) => m.to === 'anandh.g@foxconn.example');
-  assert.equal(fox.subject, 'How was the security service at FOXCONN?');
+  assert.equal(fox.subject, 'Your feedback on our security service');
   assert.match(fox.body, /https:\/\/client-feedback\.example\.workers\.dev\/\?t=L[0-9a-f]{32}/);
 
   env.uiAnswers.prompt = 'Jan 2027';
@@ -422,7 +422,7 @@ test('one reminder goes only for units still unanswered', () => {
   const reminders = env.outbox.filter((m) => m.subject.startsWith('Reminder:'));
   assert.equal(reminders.length, 3);
   const hive = reminders.find((m) => m.to === 'arun_kumar@hive.example');
-  assert.equal(hive.subject, 'Reminder: How was the security service at THE HIVE-SILA?');
+  assert.equal(hive.subject, 'Reminder: Your feedback on our security service');
   env.run('tick');
   assert.equal(env.outbox.filter((m) => m.subject.startsWith('Reminder:')).length, 3, 'only one reminder');
 
@@ -628,4 +628,90 @@ test('dashboard data follows test mode, keeps round names as text and leaves out
   assert.equal(d.list.noEmail, 1);
   assert.doesNotMatch(JSON.stringify(d), /@hive\.example|8675577678/);
   assert.equal(env.errors.length, 0, env.errors.join('\n'));
+});
+
+test('the email subject comes from Settings, and {site} names the site', () => {
+  const env = fresh();
+  env.setSetting('Email subject', 'Please rate our security service at {site}');
+  env.run('menuSendTest');
+  assert.equal(env.outbox[0].subject, 'Please rate our security service at Head Office');
+  env.outbox.length = 0;
+  env.setSetting('Email subject', '');
+  env.run('menuSendTest');
+  assert.equal(env.outbox[0].subject, 'Your feedback on our security service', 'blank means the default');
+  env.setSetting('Email subject', 'Your feedback on our security service at {site}');
+  env.outbox.length = 0;
+  env.run('menuSendTest');
+  assert.equal(env.outbox[0].subject, 'Your feedback on our security service at Head Office');
+});
+
+const signInLink = (mail) => /\/dashboard\/\?k=([0-9a-f]{64})/.exec(mail.htmlBody)[1];
+
+test('the dashboard on our own address signs people in by an email link that works once', () => {
+  const env = fresh();
+  env.setSetting('Dashboard users', 'maam@example.com');
+
+  // Someone not on the list gets the same answer and no email.
+  assert.deepEqual(env.post({ action: 'dashLink', email: 'stranger@example.com' }), { ok: true });
+  assert.equal(env.outbox.length, 0);
+  assert.deepEqual(env.post({ action: 'dashLink', email: 'not an email' }), { ok: false, error: 'email' });
+
+  // A listed user, even in Test mode, gets one sign-in email.
+  assert.deepEqual(env.post({ action: 'dashLink', email: ' MAAM@example.com ' }), { ok: true });
+  assert.equal(env.outbox.length, 1);
+  const mail = env.outbox[0];
+  assert.equal(mail.to, 'maam@example.com');
+  assert.equal(mail.subject, 'Sign in to the client feedback dashboard');
+  assert.match(mail.htmlBody, /https:\/\/client-feedback\.example\.workers\.dev\/dashboard\/\?k=[0-9a-f]{64}/);
+  assert.match(mail.htmlBody, /someone asked to sign in to the client feedback dashboard/);
+  assert.doesNotMatch(mail.htmlBody, /Unsubscribe/);
+  const k = signInLink(mail);
+  assert.ok(![...env.props.keys()].some((key) => key.includes(k)), 'only a hash of the link is kept');
+
+  // Opening the link signs in once.
+  const first = env.post({ action: 'dashSignIn', k });
+  assert.equal(first.ok, true);
+  assert.equal(first.email, 'maam@example.com');
+  assert.match(first.session, /^[0-9a-f]{64}$/);
+  assert.deepEqual(env.post({ action: 'dashSignIn', k }), { ok: false, error: 'link' }, 'a link works once');
+  assert.deepEqual(env.post({ action: 'dashSignIn', k: 'x' }), { ok: false, error: 'link' });
+
+  // The session gets the dashboard data.
+  const got = env.post({ action: 'dash', session: first.session });
+  assert.equal(got.ok, true);
+  assert.equal(got.data.viewer, 'maam@example.com');
+  assert.equal(got.data.test, true);
+  assert.ok(Array.isArray(got.data.sites));
+  assert.deepEqual(env.post({ action: 'dash' }), { ok: false, error: 'signin' });
+  assert.deepEqual(env.post({ action: 'dash', session: 'f'.repeat(64) }), { ok: false, error: 'signin' });
+
+  // Taking someone off Settings > Dashboard users locks them out at once.
+  env.setSetting('Dashboard users', '');
+  assert.deepEqual(env.post({ action: 'dash', session: first.session }), { ok: false, error: 'signin' });
+  env.setSetting('Dashboard users', 'maam@example.com');
+  assert.equal(env.post({ action: 'dash', session: first.session }).ok, true);
+
+  // Signing out ends the session.
+  assert.deepEqual(env.post({ action: 'dashSignOut', session: first.session }), { ok: true });
+  assert.deepEqual(env.post({ action: 'dash', session: first.session }), { ok: false, error: 'signin' });
+  assert.equal(env.errors.length, 0, env.errors.join('\n'));
+});
+
+test('dashboard sign-in links run out, and asking too often sends nothing more', () => {
+  const env = fresh();
+  env.post({ action: 'dashLink', email: OWNER });
+  const k = signInLink(env.outbox[0]);
+  const key = [...env.props.keys()].find((x) => x.startsWith('DL_'));
+  const rec = JSON.parse(env.props.get(key));
+  env.props.set(key, JSON.stringify({ ...rec, x: Date.now() - 1000 }));
+  assert.deepEqual(env.post({ action: 'dashSignIn', k }), { ok: false, error: 'link' }, 'an old link does not work');
+
+  for (let i = 0; i < 6; i++) env.post({ action: 'dashLink', email: OWNER });
+  assert.equal(env.outbox.length, 5, 'five links an hour per address');
+
+  // Expired sessions are cleared when someone signs in.
+  env.props.set('DS_' + 'a'.repeat(64), JSON.stringify({ e: OWNER, x: Date.now() - 1 }));
+  const k2 = signInLink(env.outbox[1]);
+  assert.equal(env.post({ action: 'dashSignIn', k: k2 }).ok, true);
+  assert.ok(!env.props.has('DS_' + 'a'.repeat(64)));
 });

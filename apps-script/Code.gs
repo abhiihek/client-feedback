@@ -93,16 +93,20 @@ const ROUND = { none: 'Not started', sending: 'Sending', paused: 'Paused', close
 
 const CLIENT_LIST_TAB = 'Pilot list';
 
+// The subject clients see in their inbox (Settings > Email subject). abhi chose it, without the site name.
+const DEFAULT_SUBJECT = 'Your feedback on our security service';
+
 const SETTINGS = [
   ['Form link', '', 'Address of the feedback page on Cloudflare, for example https://client-feedback.yourname.workers.dev. Every email links here.'],
   ['Client list file', '1dqs2cWfjPGRXt_ARdW-V_LyhHfJ1qNu1S3pWOXpT5t4', 'The Google Sheet with the Pilot list tab (file id or link). Units are read from it when a round starts.'],
   ['Sender name', 'Stalwart Group', 'Name clients see on the email. Keep it short, so Gmail shows it in full. The address is your own.'],
+  ['Email subject', DEFAULT_SUBJECT, 'Subject of client emails. You can add {site} to name the site (or "your 3 sites" for a client with several). Reminders start with "Reminder: ".'],
   ['Signed by', '', 'Name and designation at the end of client emails, comma separated, for example: Abhishek H G, Manager - Client Services. Blank means Client Care Team.'],
   ['Reply-to email', '', 'Where client replies go. Blank means your own address.'],
   ['Case owner emails', '', 'Who gets new case alerts, comma separated. Blank means you. The first one is the default case owner.'],
   ['Escalation emails', '', 'Who hears when a case misses its deadline or a client says it is not fixed. Blank means the case owners.'],
-  ['Dashboard users', '', 'Who may open the dashboard page besides you: emails, comma separated, for example your manager. They sign in with their company Google account.'],
-  ['Dashboard link', '', 'Address of the dashboard page (the second web app deployment, see the README). Case alert emails link to it.'],
+  ['Dashboard users', '', 'Who may open the dashboard besides you: emails, comma separated, for example your manager. They sign in at the dashboard link with that address: a sign-in link is emailed to them.'],
+  ['Dashboard link', '', 'Address of the dashboard page, for example https://client-feedback.yourname.workers.dev/dashboard. Case alert emails link to it.'],
   ['Office phone', '', 'Shown to clients on the page and in emails.'],
   ['Urgent phone', '', 'Shown on the urgent issue page and in emails.'],
   ['Company address', '', 'Office address in small print at the bottom of client emails. Blank leaves it out.'],
@@ -831,6 +835,10 @@ function api_(action, p) {
       case 'confirmLoad': return confirmLoad_(p);
       case 'confirm': return confirm_(p);
       case 'stop': return stop_(p);
+      case 'dashLink': return dashLink_(p);
+      case 'dashSignIn': return dashSignIn_(p);
+      case 'dash': return dash_(p);
+      case 'dashSignOut': return dashSignOut_(p);
       default: return fail_('bad');
     }
   } catch (err) {
@@ -1090,6 +1098,138 @@ function canView_(email, s) {
   return allowed.indexOf(email) >= 0;
 }
 
+// ---------------------------------------------------------------------------
+// The dashboard on our own address (.../dashboard/), signed in with an email link
+// ---------------------------------------------------------------------------
+// The page asks for a work email. If the address may open the dashboard (you, or Settings > Dashboard users),
+// it gets a sign-in link that works once, for 15 minutes. Pressing Continue on the link signs that browser in
+// for 30 days; the Worker keeps the session in a cookie that page scripts cannot read. Links and sessions are
+// stored only as SHA-256 hashes in Script Properties. Every sign-in request gets the same answer, so nobody can
+// find out which addresses are allowed.
+
+const DASH_LINK_MINUTES = 15;
+const DASH_SESSION_DAYS = 30;
+
+function dashLink_(p) {
+  const email = str_(p.email).toLowerCase();
+  if (email.length > 200 || !EMAIL_RE.test(email)) return fail_('email');
+  if (!rate_('dash-link:' + email, 5, 3600) || !rate_('dash-link', 50, 3600)) return ok_();
+  const s = settings_();
+  if (!canView_(email, s)) return ok_();
+  const k = token_();
+  props_().setProperty('DL_' + hash_(k), JSON.stringify({ e: email, x: Date.now() + DASH_LINK_MINUTES * 60000 }));
+  mail_(s, signInEmail_(s, email, formBase_(s) + '/dashboard/?k=' + k), false);
+  return ok_();
+}
+
+function dashSignIn_(p) {
+  const k = tok_(p.k);
+  if (!k) return fail_('link');
+  if (!rate_('dash-signin', 120, 600)) return fail_('busy');
+  const props = props_();
+  const key = 'DL_' + hash_(k);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let raw;
+  try {
+    raw = props.getProperty(key);
+    if (raw !== null) props.deleteProperty(key); // a link works once
+  } finally {
+    lock.releaseLock();
+  }
+  const rec = parse_(raw);
+  if (!rec || !(rec.x > Date.now()) || !canView_(rec.e, settings_())) return fail_('link');
+  const session = token_();
+  props.setProperty('DS_' + hash_(session), JSON.stringify({ e: rec.e, x: Date.now() + DASH_SESSION_DAYS * DAY }));
+  pruneTokens_();
+  return ok_({ session: session, email: rec.e });
+}
+
+/** The dashboard's numbers, for a signed-in viewer who is still allowed. Kept for a minute, unless asked fresh. */
+function dash_(p) {
+  const who = dashUser_(p.session);
+  if (!who) return fail_('signin');
+  const s = settings_();
+  if (!canView_(who, s)) return fail_('signin');
+  const cache = CacheService.getScriptCache();
+  let data = p.fresh === true ? null : parse_(cache.get('dash-data'));
+  if (!data) {
+    data = dashboardData_(s);
+    const json = JSON.stringify(data);
+    if (json.length < 90000) cache.put('dash-data', json, 60);
+  }
+  data.viewer = who;
+  return ok_({ data: data });
+}
+
+function dashSignOut_(p) {
+  const k = tok_(p.session);
+  if (k) props_().deleteProperty('DS_' + hash_(k));
+  return ok_();
+}
+
+function dashUser_(session) {
+  const k = tok_(session);
+  if (!k) return '';
+  const rec = parse_(props_().getProperty('DS_' + hash_(k)));
+  return rec && rec.x > Date.now() && rec.e ? String(rec.e) : '';
+}
+
+/** Removes sign-in links and sessions that have run out. */
+function pruneTokens_() {
+  const props = props_();
+  const all = props.getProperties();
+  const now = Date.now();
+  Object.keys(all).forEach(function (key) {
+    if (!/^D[LS]_/.test(key)) return;
+    const rec = parse_(all[key]);
+    if (!rec || !(rec.x > now)) props.deleteProperty(key);
+  });
+}
+
+function signInEmail_(s, email, link) {
+  const html = emailFrame_(s, {
+    preheader: 'Your sign-in link for the client feedback dashboard. It works once, for ' + DASH_LINK_MINUTES + ' minutes.',
+    title: 'Sign in to the dashboard',
+    footer: 'You received this email because someone asked to sign in to the client feedback dashboard with this address.',
+    body: '<p style="margin:0 0 20px">Tap the button to open the client feedback dashboard on this device.</p>' +
+      '<p style="margin:0 0 20px;text-align:center">' + pillButton_(link, 'Open the dashboard') + '</p>' +
+      '<p style="margin:0;font-size:14px;color:#4b5563">The link works once, for ' + DASH_LINK_MINUTES + ' minutes. ' +
+      'If you did not ask for it, you can ignore this email.</p>' + copyLink_(link),
+  });
+  const text = 'Open the client feedback dashboard: ' + link + '\n\nThe link works once, for ' + DASH_LINK_MINUTES +
+    ' minutes. If you did not ask for it, you can ignore this email.';
+  return { to: email, subject: 'Sign in to the client feedback dashboard', html: html, text: text, internal: true };
+}
+
+/** 64 hex characters from two random UUIDs. */
+function token_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
+}
+
+function tok_(v) {
+  const s = String(v || '');
+  return /^[0-9a-f]{64}$/.test(s) ? s : '';
+}
+
+function hash_(text) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+function props_() {
+  return PropertiesService.getScriptProperties();
+}
+
+function parse_(raw) {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    return null;
+  }
+}
+
 function dashboardPage_(data) {
   const html = HtmlService.createHtmlOutputFromFile('Dashboard').getContent()
     .replace('__DASHBOARD_DATA__', function () { return safeJson_(data); });
@@ -1338,7 +1478,7 @@ function requestEmail_(s, rows, reminder, isTest) {
   const urgentPhone = str_(s['Urgent phone']);
   const hours = num_(s['Hours to act on a case'], 48);
   const subject = (isTest ? '[TEST] ' : '') + (reminder ? 'Reminder: ' : '') +
-    'How was the security service at ' + where + '?';
+    (str_(s['Email subject']) || DEFAULT_SUBJECT).replace(/\{site\}/g, where).slice(0, 200);
   const sign = signature_(s);
   const thanks = 'Thank you for your continued trust in Stalwart.';
   const nudge = 'This is a gentle reminder, in case our earlier email was missed.';
@@ -1390,8 +1530,8 @@ function requestEmail_(s, rows, reminder, isTest) {
       sign.html + copyLink_(link),
   });
   const text = dear + '\n\n' + (reminder ? nudge + '\n\n' : '') +
-    thanks + ' How was the security service at ' + (single ? units[0] : 'these sites: ' + units.join(', ')) +
-    '? Please tell us here. It takes less than a minute:\n' + link +
+    thanks + ' We would value your feedback on our security service at ' + (single ? units[0] : 'these sites: ' + units.join(', ')) +
+    '. Please tell us here. It takes less than a minute:\n' + link +
     '\n\n' + promise + '\n' +
     'For an urgent security issue, please ' + (urgentPhone ? 'call ' + urgentPhone + ' or report it here: ' : 'report it here: ') +
     link + '&urgent=1\n\n' + sign.text + '\n\n' + footerText_(s) + '\nUnsubscribe: ' + link + '&stop=1';
@@ -1448,7 +1588,7 @@ function emailFrame_(s, o) {
     '<tr><td align="center" style="padding:20px 20px 2px;' + EMAIL_FONT + 'font-size:13px;line-height:1.6;color:#1c2e51;' +
     'text-align:center">Security Services &middot; Facilities Management &middot; Staffing Solutions &middot; Intelisenz</td></tr>' +
     '<tr><td align="center" style="padding:10px 20px 4px;' + EMAIL_FONT + small + 'text-align:center">' +
-    esc_(footerText_(s)) + '</td></tr>' +
+    esc_(o.footer || footerText_(s)) + '</td></tr>' +
     '<tr><td align="center" style="padding:6px 20px 0;' + EMAIL_FONT + small + 'text-align:center">' + links + '<br>' +
     '&copy; ' + new Date().getFullYear() + ' Stalwart People Services India Limited' +
     (address ? '<br>' + esc_(address) : '') + '</td></tr></table>' +
