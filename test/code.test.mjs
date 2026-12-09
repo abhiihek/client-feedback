@@ -76,7 +76,7 @@ test('test emails work end to end and never reach a client', () => {
   assert.equal(env.outbox.length, 1, 'one sample email');
   assert.equal(env.outbox[0].to, OWNER);
   assert.equal(env.outbox[0].subject, 'Your feedback on our security service', 'a sample looks like a client email');
-  assert.match(env.outbox[0].body, /We would value your feedback on our security service at Head Office\. Please tell us here\./, 'plain-text version says the same');
+  assert.match(env.outbox[0].body, /We would value your feedback on our security service at Test Client Site\. Please tell us here\./, 'plain-text version says the same');
   assert.match(env.outbox[0].htmlBody, /&amp;r=4/);
 
   const t = tokenIn(env.outbox[0]);
@@ -84,7 +84,7 @@ test('test emails work end to end and never reach a client', () => {
   assert.equal(loaded.ok, true);
   assert.equal(loaded.test, false, 'no test note on the page for a sample');
   assert.equal(loaded.closed, false);
-  assert.deepEqual(loaded.units.map((u) => u.name), ['Head Office']);
+  assert.deepEqual(loaded.units.map((u) => u.name), ['Test Client Site']);
 
   assert.deepEqual(env.post({ action: 'submit', t, answers: [{ code: 'TEST-1', rating: 1 }], callMe: true }),
     { ok: false, error: 'phone' });
@@ -116,7 +116,7 @@ test('test emails work end to end and never reach a client', () => {
 
   const alert = env.outbox[1];
   assert.equal(alert.to, OWNER);
-  assert.match(alert.subject, /^\[TEST\] \[Poor rating\] Head Office: client feedback needs action$/);
+  assert.match(alert.subject, /^\[TEST\] \[Poor rating\] Test Client Site: client feedback needs action$/);
   assert.match(alert.htmlBody, /9876543210/);
   assert.doesNotMatch(alert.htmlBody, /'9876543210/);
 
@@ -152,7 +152,7 @@ test('client emails carry the logo inside the email, not as a web image', () => 
   assert.match(single.htmlBody, /<p style="margin:0 0 14px">Dear Abhi,<\/p>/, 'the sample greets by the address');
   assert.equal(single.name, 'Stalwart Group', 'a short sender name that Gmail shows in full');
   assert.match(single.htmlBody, />We value your feedback<\/div><\/td>/, 'the heading stands alone');
-  assert.match(single.htmlBody, /Please tap one option below to rate our security service at <b>Head Office<\/b>\. We read every response\./);
+  assert.match(single.htmlBody, /Please tap one option below to rate our security service at <b>Test Client Site<\/b>\. We read every response\./);
   assert.match(single.htmlBody, /our team will call you within 48 hours to discuss the next steps\./);
   assert.doesNotMatch(single.htmlBody + single.body, /put it right|fix it\./);
   assert.match(single.htmlBody, /^<div style="display:none[^>]*>Thank you for your continued trust in Stalwart\. It takes less than a minute to share your feedback\./);
@@ -280,7 +280,7 @@ test('a fixed case asks the client, reopens on no and closes on yes', () => {
   const before = env.outbox.length;
   env.run('tick');
   const ask = env.outbox[before];
-  assert.match(ask.subject, /^Is it fixed\? Your feedback on Head Office$/);
+  assert.match(ask.subject, /^Is it fixed\? Your feedback on Test Client Site$/);
   const cid = confirmIn(ask);
   assert.ok(env.rows('Cases')[0]['Asked client'] instanceof Date);
   env.run('tick');
@@ -634,7 +634,7 @@ test('the email subject comes from Settings, and {site} names the site', () => {
   const env = fresh();
   env.setSetting('Email subject', 'Please rate our security service at {site}');
   env.run('menuSendTest');
-  assert.equal(env.outbox[0].subject, 'Please rate our security service at Head Office');
+  assert.equal(env.outbox[0].subject, 'Please rate our security service at Test Client Site');
   env.outbox.length = 0;
   env.setSetting('Email subject', '');
   env.run('menuSendTest');
@@ -642,7 +642,12 @@ test('the email subject comes from Settings, and {site} names the site', () => {
   env.setSetting('Email subject', 'Your feedback on our security service at {site}');
   env.outbox.length = 0;
   env.run('menuSendTest');
-  assert.equal(env.outbox[0].subject, 'Your feedback on our security service at Head Office');
+  assert.equal(env.outbox[0].subject, 'Your feedback on our security service at Test Client Site');
+  env.setSetting('Sample site name', 'ABC Tech Park');
+  env.outbox.length = 0;
+  env.run('menuSendTest');
+  assert.equal(env.outbox[0].subject, 'Your feedback on our security service at ABC Tech Park', 'the sample site name comes from Settings');
+  assert.match(env.outbox[0].htmlBody, /rate our security service at <b>ABC Tech Park<\/b>\./);
 });
 
 const signInLink = (mail) => /\/dashboard\/\?k=([0-9a-f]{64})/.exec(mail.htmlBody)[1];

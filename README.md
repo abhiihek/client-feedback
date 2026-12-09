@@ -129,6 +129,7 @@ Cloudflare picks up page changes from GitHub by itself.
 | Test mode | Ticked: only you and the Test clients get email |
 | Test email | Where sample emails and test alerts go. Blank means you |
 | Sample email also to | Others who get the sample email once, for example your manager |
+| Sample site name | Site name in sample emails ("Test Client Site"). Real emails use the site names from the client list |
 | Company address | Office address in the small print of client emails. Blank leaves it out |
 | Emails per run | Emails sent every 10 minutes while a round is sending |
 | Reminder after days | One reminder after this many days, only to sites that have not answered |

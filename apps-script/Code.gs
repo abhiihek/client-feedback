@@ -63,7 +63,8 @@ TAB_COLS[TAB.stops] = COLS.stops;
 
 const SAMPLE_ROUND = 'TEST';
 // The site a sample email asks about. A plain office name, so the sample reads like a real client email.
-const SAMPLE_UNIT = 'Head Office';
+// Site name in sample emails (Settings > Sample site name). Reads like a client's site, as abhi asked.
+const SAMPLE_UNIT = 'Test Client Site';
 const LOGO_CID = 'stalwartlogo';
 const EMAIL_FONT = 'font-family:Arial,Helvetica,sans-serif;';
 
@@ -113,6 +114,7 @@ const SETTINGS = [
   ['Test mode', true, 'While ticked, nothing is emailed to real clients: a round goes only to the dummy addresses in the Test clients tab. Untick it to go live.'],
   ['Test email', '', 'Where sample emails and test alerts go. Blank means you.'],
   ['Sample email also to', '', 'Others who should get the sample email as a client would, for example your manager, comma separated. Each gets their own link, and their answers are saved as test data. Emptied after sending, so each person gets it once.'],
+  ['Sample site name', SAMPLE_UNIT, 'Site name in sample emails. Real emails use each client\'s own site name from the client list.'],
   ['Round name', '', 'Set by the menu when a round starts.'],
   ['Round status', ROUND.none, 'Not started, Sending, Paused or Closed. Set by the menu.'],
   ['Round started', '', 'Set by the menu when a round starts.'],
@@ -436,7 +438,7 @@ function menuSendTest() {
   const to = [me].concat(others);
   to.forEach(function (addr) { sendSample_(s, addr); });
   if (others.length) setSetting_('Sample email also to', '');
-  notify_('A sample email for "' + SAMPLE_UNIT + '" went to ' + to.join(', ') + '. ' +
+  notify_('A sample email for "' + sampleUnit_(s) + '" went to ' + to.join(', ') + '. ' +
     (others.length ? 'Settings > Sample email also to is empty again, so they get it only once. ' : '') +
     'Try a Poor rating to see a case open. Sample answers and cases are marked Test.');
 }
@@ -449,9 +451,13 @@ function sendSample_(s, to) {
     Round: txt_(SAMPLE_ROUND), 'FO / manager': 'Test FO', 'Client name': sampleName_(to), 'Client email': to,
     Phone: '', Added: now, 'Email status': 'Sent', Sent: now, Test: true,
   };
-  const row = Object.assign({}, base, { 'Site code': 'TEST-1', Unit: SAMPLE_UNIT, 'Link id': newId_('L') });
+  const row = Object.assign({}, base, { 'Site code': 'TEST-1', Unit: sampleUnit_(s), 'Link id': newId_('L') });
   append_(units, row);
   mail_(s, requestEmail_(s, [row], false, false), true);
+}
+
+function sampleUnit_(s) {
+  return str_(s['Sample site name']).slice(0, 120) || SAMPLE_UNIT;
 }
 
 // A sample shows its reader exactly what a client sees: no [TEST] in the subject and no test note on the page.
