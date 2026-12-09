@@ -186,6 +186,8 @@ try {
   check(/^Your feedback was not sent\. Something went wrong on our side/.test(await p.textContent('.error')) &&
     (await p.isChecked('#rate1-4')), 'a failed save (after one retry) brings the form back with the answers and a message');
   await p.click('#send');
+  await p.waitForSelector('.done .saving', { timeout: 500 });
+  await shot(p, 'page-5a-sending.png');
   await p.waitForSelector('.done[data-saved="yes"]');
   check(env.rows('Round units').filter((u) => u.Answered).length === 3, 'all three test sites show as answered');
   check(/Your feedback has been submitted successfully\./.test(await p.textContent('.done')), 'a good rating gets the plain success line');
