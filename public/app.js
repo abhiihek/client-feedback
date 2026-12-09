@@ -8,8 +8,8 @@
     en: {
       tagline: 'Client feedback',
       loading: 'Loading…',
-      qOne: 'How is our security service at {unit}?',
-      qMany: 'How is our security service at your {n} sites?',
+      qOne: 'How was the security service at {unit}?',
+      qMany: 'How was the security service at your {n} sites?',
       lead: 'It takes less than a minute.',
       rateEach: 'Rate each site. You can skip any site.',
       answeredBefore: 'You answered before. You can change your answer and send it again.',
@@ -92,8 +92,8 @@
     kn: {
       tagline: 'ಗ್ರಾಹಕರ ಪ್ರತಿಕ್ರಿಯೆ',
       loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
-      qOne: '{unit} ನಲ್ಲಿ ನಮ್ಮ ಭದ್ರತಾ ಸೇವೆ ಹೇಗಿದೆ?',
-      qMany: 'ನಿಮ್ಮ {n} ಸ್ಥಳಗಳಲ್ಲಿ ನಮ್ಮ ಭದ್ರತಾ ಸೇವೆ ಹೇಗಿದೆ?',
+      qOne: '{unit} ನಲ್ಲಿ ಭದ್ರತಾ ಸೇವೆ ಹೇಗಿತ್ತು?',
+      qMany: 'ನಿಮ್ಮ {n} ಸ್ಥಳಗಳಲ್ಲಿ ಭದ್ರತಾ ಸೇವೆ ಹೇಗಿತ್ತು?',
       lead: 'ಇದಕ್ಕೆ ಒಂದು ನಿಮಿಷಕ್ಕಿಂತ ಕಡಿಮೆ ಸಮಯ ಸಾಕು.',
       rateEach: 'ಪ್ರತಿ ಸ್ಥಳಕ್ಕೆ ರೇಟಿಂಗ್ ನೀಡಿ. ಯಾವುದೇ ಸ್ಥಳವನ್ನು ಬಿಡಬಹುದು.',
       answeredBefore: 'ನೀವು ಹಿಂದೆ ಉತ್ತರಿಸಿದ್ದೀರಿ. ಉತ್ತರವನ್ನು ಬದಲಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಬಹುದು.',
