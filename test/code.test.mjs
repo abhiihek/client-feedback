@@ -148,7 +148,10 @@ test('client emails carry the logo inside the email, not as a web image', () => 
     assert.match(single.htmlBody, new RegExp('[?]t=L[0-9a-f]{32}&amp;r=' + r + '"'));
     assert.equal(single.inlineImages['face' + r].getContentType(), 'image/png');
   }
-  assert.match(single.htmlBody, /Dear Sir\/Madam,/);
+  assert.match(single.htmlBody, /<p style="margin:0 0 14px">Dear Abhi,<\/p>/, 'the sample greets by the address');
+  assert.match(single.htmlBody, />How are we doing at Test site 1\?</);
+  assert.match(single.htmlBody, /our team will call you within 48 hours to discuss the next steps\./);
+  assert.doesNotMatch(single.htmlBody + single.body, /put it right|fix it\./);
   assert.match(single.htmlBody, /^<div style="display:none[^>]*>Thank you for your continued trust in Stalwart\. One tap tells us how we are doing\./);
   assert.match(single.htmlBody, /[?]t=L[0-9a-f]{32}&amp;stop=1" style="color:#6b7280">Unsubscribe<\/a>/);
   assert.match(single.body, /\nUnsubscribe: https:\/\/client-feedback\.example\.workers\.dev\/\?t=L[0-9a-f]{32}&stop=1$/);
@@ -158,6 +161,10 @@ test('client emails carry the logo inside the email, not as a web image', () => 
   const live = fresh();
   goLive(live);
   const multi = live.outbox.find((m) => /2 sites/.test(m.subject));
+  assert.match(multi.htmlBody, />How are we doing at your sites\?</);
+  assert.match(multi.htmlBody, /Dear Arun,/, 'the listed name matches the address');
+  assert.match(live.outbox.find((m) => /FOXCONN/.test(m.subject)).htmlBody, /Dear Sir\/Madam,/,
+    'the listed name (Pradeep) is not the owner of the address');
   assert.ok(!/cid:face/.test(multi.htmlBody) && !multi.inlineImages.face4, 'faces only where there is one site');
   assert.ok(multi.inlineImages.stalwartlogo, 'the logo still goes inline');
 
@@ -494,6 +501,31 @@ test('the nightly clean-up deletes only old rows', () => {
   assert.equal(env.rows('Cases').length, 0);
   assert.equal(env.rows('Case log').length, logBefore - 1);
   assert.equal(env.rows('Round units').length, 4, 'current round kept');
+  env.rows('Round units').forEach((u, i) => env.setCell('Round units', i, 'Added', ancient));
+  env.run('purge_', env.run('settings_'));
+  assert.equal(env.rows('Round units').length, 4, 'a running round is kept');
+  env.setSetting('Round status', 'Closed');
+  env.run('purge_', env.run('settings_'));
+  assert.equal(env.rows('Round units').length, 0, 'a closed round goes after the same number of days');
+});
+
+test('the greeting uses a name only when it matches the email address', () => {
+  const env = fresh();
+  const g = (name, email) => env.run('greetingName_', [{ 'Client name': name, 'Client email': email }]);
+  assert.equal(g('Gururaj Shetty', 'gururaj.shetty@mobileum.example'), 'Gururaj');
+  assert.equal(g('SHASHI KUMAR', 'shashi.kumar@indiqube.example'), 'Shashi');
+  assert.equal(g('Mr. Venkat Thiru', 'venkatmani1369@gmail.example'), 'Venkat');
+  assert.equal(g('Md Anif, Jagadish, Arun mani', 'jagadish.rudrappa@divyasree.example'), 'Jagadish');
+  assert.equal(g('Rahul Kothari(deputy manager admin)', 'rahulk@nesl.example'), 'Rahul');
+  assert.equal(g('Madhu(Security Head)', 'madhu.kumar@bhive.example'), 'Madhu');
+  assert.equal(g('Pradeep', 'anandh.g@foxconn.example'), '', 'someone else owns the address');
+  assert.equal(g('Rakesh(CSO), Ashok', 'cso@psaowa.example'), '', 'a role mailbox');
+  assert.equal(g('Assistant manager, imrul Hossain, Ranjan()', 'treasurer@dnra.example'), '');
+  assert.equal(g('Anu', 'manu.v@cbre.example'), '', 'short names are too risky');
+  assert.equal(g('', 'securityhelpdesk@bagmane.example'), '');
+  assert.equal(g('=HYPERLINK("http://bad.example","x")', 'jagadish@divyasree.example'), '');
+  assert.equal(env.run('sampleName_', 'abhishek.hg@stalwartgroup.example'), 'Abhishek');
+  assert.equal(env.run('sampleName_', 'hr@stalwartgroup.example'), 'Test client');
 });
 
 test('pasting over several case cells is logged without errors', () => {

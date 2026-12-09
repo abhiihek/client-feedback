@@ -439,7 +439,7 @@ function sendSample_(s, to) {
   const now = new Date();
   const units = table_(TAB.units);
   const base = {
-    Round: txt_(SAMPLE_ROUND), 'FO / manager': 'Test FO', 'Client name': 'Test client', 'Client email': to,
+    Round: txt_(SAMPLE_ROUND), 'FO / manager': 'Test FO', 'Client name': sampleName_(to), 'Client email': to,
     Phone: '', Added: now, 'Email status': 'Sent', Sent: now, Test: true,
   };
   const row = Object.assign({}, base, { 'Site code': 'TEST-1', Unit: 'Test site 1', 'Link id': newId_('L') });
@@ -708,8 +708,10 @@ function purge_(s) {
     deleteWhere_(TAB.cases, function (r) {
       return (r['Status'] === STATUS.closed || r['Test'] === true) && old(r['Last update'] || r['Opened'], r['Test'] === true);
     });
+    const running = s['Round status'] === ROUND.sending || s['Round status'] === ROUND.paused;
     deleteWhere_(TAB.units, function (r) {
-      return (r['Round'] !== s['Round name'] || r['Test'] === true) && old(r['Added'], r['Test'] === true);
+      const live = r['Round'] === s['Round name'] && running;
+      return (!live || r['Test'] === true) && old(r['Added'], r['Test'] === true);
     });
   } finally {
     lock.releaseLock();
@@ -1332,6 +1334,8 @@ function requestEmail_(s, rows, reminder, isTest) {
   const sign = signature_(s);
   const thanks = 'Thank you for your continued trust in Stalwart.';
   const nudge = 'This is a gentle reminder, in case our earlier email was missed.';
+  const dear = 'Dear ' + (greetingName_(rows) || 'Sir/Madam') + ',';
+  const promise = 'If you raise a concern, our team will call you within ' + hours + ' hours to discuss the next steps.';
 
   let choose;
   if (single) {
@@ -1344,7 +1348,8 @@ function requestEmail_(s, rows, reminder, isTest) {
         '<img src="cid:face' + r + '" alt="" width="40" height="40" ' +
         'style="display:block;margin:0 auto 6px;border:0;width:40px;height:40px">' + label + '</a></td>';
     };
-    choose = '<p style="margin:0 0 18px">' + thanks + ' Please tap one option below. We read every response.</p>' +
+    choose = '<p style="margin:0 0 18px">' + thanks + ' Please tap one option below to rate our security service. ' +
+      'We read every response.</p>' +
       '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed"><tr>' +
       face(4, 'Excellent') + face(3, 'Good') + face(2, 'Average') + face(1, 'Poor') + '</tr></table>';
   } else {
@@ -1353,7 +1358,7 @@ function requestEmail_(s, rows, reminder, isTest) {
     };
     const shown = units.slice(0, 15).map(function (u) { return line('&bull;&nbsp; ' + esc_(u), '#1f2933'); }).join('');
     const more = units.length > 15 ? line('and ' + (units.length - 15) + ' more', '#4b5563') : '';
-    choose = '<p style="margin:0 0 14px">' + thanks + ' We would value your feedback on our service at these sites. ' +
+    choose = '<p style="margin:0 0 14px">' + thanks + ' We would value your feedback on our security service at these sites. ' +
       'We read every response.</p>' +
       '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' +
       '<tr><td style="background:#f6f8fa;border-radius:8px;padding:12px 18px">' +
@@ -1364,20 +1369,20 @@ function requestEmail_(s, rows, reminder, isTest) {
     '<a href="' + esc_(link + '&urgent=1') + '" style="color:#1c2e51">report it here</a>.';
   const html = emailFrame_(s, {
     preheader: reminder ? 'A gentle reminder: one tap tells us how we are doing.' : thanks + ' One tap tells us how we are doing.',
-    title: 'How is our security service at ' + esc_(where) + '?',
+    title: 'How are we doing at ' + (single ? esc_(units[0]) : 'your sites') + '?',
     sub: 'It takes less than a minute.',
     stopLink: link + '&stop=1',
-    body: '<p style="margin:0 0 14px">Dear Sir/Madam,</p>' +
+    body: '<p style="margin:0 0 14px">' + esc_(dear) + '</p>' +
       (reminder ? '<p style="margin:0 0 14px">' + nudge + '</p>' : '') +
       choose +
-      infoBox_('If anything needs attention, our team will call you within ' + hours + ' hours to put it right.') +
+      infoBox_(promise) +
       '<p style="margin:16px 0 0;font-size:14px;color:#4b5563">' + urgent + '</p>' +
       sign.html + copyLink_(link),
   });
-  const text = 'Dear Sir/Madam,\n\n' + (reminder ? nudge + '\n\n' : '') +
+  const text = dear + '\n\n' + (reminder ? nudge + '\n\n' : '') +
     thanks + ' How is our security service at ' + (single ? units[0] : 'these sites: ' + units.join(', ')) +
     '? Please tell us here. It takes less than a minute:\n' + link +
-    '\n\nIf anything needs attention, our team will call you within ' + hours + ' hours to put it right.\n' +
+    '\n\n' + promise + '\n' +
     'For an urgent security issue, please ' + (urgentPhone ? 'call ' + urgentPhone + ' or report it here: ' : 'report it here: ') +
     link + '&urgent=1\n\n' + sign.text + '\n\n' + footerText_(s) + '\nUnsubscribe: ' + link + '&stop=1';
   return { to: rows[0]['Client email'], subject: subject, html: html, text: text };
@@ -1389,18 +1394,19 @@ function confirmEmail_(s, c, isTest) {
   const subject = (isTest ? '[TEST] ' : '') + 'Is it fixed? Your feedback on ' + c['Unit'];
   const sign = signature_(s);
   const ask = '. Our team has acted on it. Could you please confirm whether it is fixed now?';
+  const dear = 'Dear ' + (greetingName_([c]) || 'Sir/Madam') + ',';
   const html = emailFrame_(s, {
     preheader: 'Our team has acted on the issue you reported. One tap tells us if it is fixed.',
     title: 'Is the issue at ' + esc_(c['Unit']) + ' fixed?',
     sub: 'One tap tells us.',
-    body: '<p style="margin:0 0 14px">Dear Sir/Madam,</p>' +
+    body: '<p style="margin:0 0 14px">' + esc_(dear) + '</p>' +
       '<p style="margin:0 0 14px">Thank you for letting us know about the issue at <b>' + esc_(c['Unit']) + '</b>' +
       esc_(on) + esc_(ask) + '</p>' +
       '<p style="margin:22px 0 0;text-align:center">' + pillButton_(link + '&a=yes', 'Yes, it is fixed') +
       pillButton_(link + '&a=no', 'No, not yet', true) + '</p>' +
       sign.html,
   });
-  const text = 'Dear Sir/Madam,\n\nThank you for letting us know about the issue at ' + c['Unit'] + on + ask +
+  const text = dear + '\n\nThank you for letting us know about the issue at ' + c['Unit'] + on + ask +
     ' Please tell us here:\n' + link + '\n\n' + sign.text + '\n\n' + footerText_(s);
   return { to: c['Client email'], subject: subject, html: html, text: text };
 }
@@ -1450,6 +1456,37 @@ function preheader_(text) {
 function footerText_(s) {
   return 'You received this email because Stalwart provides security services at your site. ' +
     'Your answers are used only to improve our service and are kept for ' + num_(s['Keep data for days'], 90) + ' days.';
+}
+
+// Words in the client list that are titles or roles, not first names.
+const NOT_NAMES = ['mr', 'mrs', 'ms', 'miss', 'dr', 'sir', 'madam', 'md', 'shri', 'smt', 'sri', 'admin', 'manager',
+  'senior', 'assistant', 'deputy', 'head', 'security', 'spoc', 'team', 'helpdesk', 'desk', 'office', 'president',
+  'secretary', 'treasurer', 'member', 'store', 'property', 'specialist', 'facility', 'facilities', 'client', 'test',
+  'association', 'society', 'owners', 'welfare', 'general', 'officer', 'executive', 'supervisor', 'chairman', 'committee'];
+
+// "Dear Gururaj," only when a first name in the client list also starts a part of the email address
+// (Gururaj Shetty, gururaj.shetty@...), so an email never greets the wrong person: the list often names someone
+// who does not own the address, or several people. Otherwise the email says "Dear Sir/Madam,".
+function greetingName_(rows) {
+  for (let i = 0; i < rows.length; i++) {
+    const parts = str_(rows[i]['Client email']).toLowerCase().split('@')[0].split(/[^a-z]+/).filter(Boolean);
+    const people = str_(rows[i]['Client name']).replace(/\([^)]*\)?/g, ' ').split(/[,&\/;]+/);
+    for (let j = 0; j < people.length; j++) {
+      const first = people[j].toLowerCase().split(/[^a-z]+/).filter(function (w) {
+        return w && NOT_NAMES.indexOf(w) < 0;
+      })[0] || '';
+      if (first.length < 4) continue;
+      if (parts.some(function (p) { return p.indexOf(first) === 0; })) return first.charAt(0).toUpperCase() + first.slice(1);
+    }
+  }
+  return '';
+}
+
+// The sample greets its reader by the first part of their address (abhishek.hg@ gives "Dear Abhishek,"), the way a
+// client whose listed name matches their address is greeted.
+function sampleName_(email) {
+  const first = str_(email).toLowerCase().split('@')[0].split(/[^a-z]+/).filter(Boolean)[0] || '';
+  return first.length >= 4 && NOT_NAMES.indexOf(first) < 0 ? first.charAt(0).toUpperCase() + first.slice(1) : 'Test client';
 }
 
 // The sign-off: the person in Settings > Signed by (name, then designation, comma separated), the company, the office phone.
