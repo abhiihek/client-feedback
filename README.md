@@ -76,10 +76,10 @@ Cloudflare deploys the `main` branch. If the code is on another branch, set it u
 
 ## Testing (nothing goes to clients)
 
-1. **Client feedback > Send me a sample email.** Two emails come to you: one site, and two sites.
+1. **Client feedback > Send me a sample email.** A sample email for one test site comes to you.
    Tap a face, try a Poor rating, and see the case alert arrive and the case appear in the Cases tab.
    To show someone else, for example your manager, put their email in **Settings > Sample email also to**
-   first: they get their own two samples, once.
+   first: they get their own sample, once.
 2. Put dummy addresses in the **Test clients** tab (or send them to Claude).
 3. **Client feedback > Start a new round.** In Test mode it goes only to those dummy addresses.
    Answer from the dummy inboxes and watch the dashboard and the Cases tab.
@@ -126,7 +126,7 @@ Cloudflare picks up page changes from GitHub by itself.
 | Office phone, Urgent phone | Shown to clients. Office phone also goes under the signature |
 | Test mode | Ticked: only you and the Test clients get email |
 | Test email | Where sample emails and test alerts go. Blank means you |
-| Sample email also to | Others who get the two sample emails once, for example your manager |
+| Sample email also to | Others who get the sample email once, for example your manager |
 | Company address | Office address in the small print of client emails. Blank leaves it out |
 | Emails per run | Emails sent every 10 minutes while a round is sending |
 | Reminder after days | One reminder after this many days, only to sites that have not answered |

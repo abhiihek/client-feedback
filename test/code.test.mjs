@@ -73,20 +73,17 @@ test('setup and the menu ask Google for every permission, and a refused one show
 test('test emails work end to end and never reach a client', () => {
   const env = fresh();
   env.run('menuSendTest');
-  assert.equal(env.outbox.length, 2);
-  for (const m of env.outbox) {
-    assert.equal(m.to, OWNER);
-    assert.match(m.subject, /^\[TEST\] How is our security service at /);
-  }
+  assert.equal(env.outbox.length, 1, 'one sample email');
+  assert.equal(env.outbox[0].to, OWNER);
+  assert.equal(env.outbox[0].subject, '[TEST] How is our security service at Test site 1?');
   assert.match(env.outbox[0].htmlBody, /&amp;r=4/);
-  assert.match(env.outbox[1].htmlBody, /Test site B[\s\S]*Test site C/);
 
   const t = tokenIn(env.outbox[0]);
   const loaded = env.post({ action: 'load', t });
   assert.equal(loaded.ok, true);
   assert.equal(loaded.test, true);
   assert.equal(loaded.closed, false);
-  assert.deepEqual(loaded.units.map((u) => u.name), ['Test site A']);
+  assert.deepEqual(loaded.units.map((u) => u.name), ['Test site 1']);
 
   assert.deepEqual(env.post({ action: 'submit', t, answers: [{ code: 'TEST-1', rating: 1 }], callMe: true }),
     { ok: false, error: 'phone' });
@@ -116,9 +113,9 @@ test('test emails work end to end and never reach a client', () => {
   const hours = (cases[0]['Due by'] - cases[0].Opened) / 3600000;
   assert.equal(hours, 48);
 
-  const alert = env.outbox[2];
+  const alert = env.outbox[1];
   assert.equal(alert.to, OWNER);
-  assert.match(alert.subject, /^\[TEST\] \[Poor rating\] Test site A: client feedback needs action$/);
+  assert.match(alert.subject, /^\[TEST\] \[Poor rating\] Test site 1: client feedback needs action$/);
   assert.match(alert.htmlBody, /9876543210/);
   assert.doesNotMatch(alert.htmlBody, /'9876543210/);
 
@@ -127,14 +124,14 @@ test('test emails work end to end and never reach a client', () => {
   assert.equal(env.rows('Cases').length, 1, 'the open case is updated, not duplicated');
   assert.equal(env.rows('Cases')[0].Type, 'Average rating');
   assert.deepEqual(env.rows('Responses').map((r) => r.Replaced), [true, false]);
-  assert.match(env.outbox[3].subject, /\[Updated\]/);
+  assert.match(env.outbox[2].subject, /\[Updated\]/);
   assert.equal(env.errors.length, 0, env.errors.join('\n'));
 });
 
 test('client emails carry the logo inside the email, not as a web image', () => {
   const env = fresh();
   env.run('menuSendTest');
-  assert.equal(env.outbox.length, 2);
+  assert.equal(env.outbox.length, 1);
   for (const mail of env.outbox) {
     assert.match(mail.htmlBody, /<img src="cid:stalwartlogo"/);
     assert.doesNotMatch(mail.htmlBody, /logo\.png/);
@@ -145,7 +142,7 @@ test('client emails carry the logo inside the email, not as a web image', () => 
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
     assert.ok(bytes.length > 1000 && bytes.length < 20000);
   }
-  const single = env.outbox.find((m) => /Test site A/.test(m.subject));
+  const single = env.outbox.find((m) => /Test site 1/.test(m.subject));
   for (const r of [1, 2, 3, 4]) {
     assert.match(single.htmlBody, new RegExp('<img src="cid:face' + r + '"'));
     assert.match(single.htmlBody, new RegExp('[?]t=L[0-9a-f]{32}&amp;r=' + r + '"'));
@@ -158,8 +155,11 @@ test('client emails carry the logo inside the email, not as a web image', () => 
   assert.doesNotMatch(single.htmlBody + single.body, /reply with/i);
   assert.match(single.htmlBody, /Warm regards,<br><b[^>]*>Client Care Team<\/b>/);
   assert.doesNotMatch(single.htmlBody, /Pune|Chennai/, 'no address unless one is set');
-  const multi = env.outbox.find((m) => /2 sites/.test(m.subject));
+  const live = fresh();
+  goLive(live);
+  const multi = live.outbox.find((m) => /2 sites/.test(m.subject));
   assert.ok(!/cid:face/.test(multi.htmlBody) && !multi.inlineImages.face4, 'faces only where there is one site');
+  assert.ok(multi.inlineImages.stalwartlogo, 'the logo still goes inline');
 
   env.setSetting('Signed by', 'Abhishek H G, Manager - Client Services');
   env.setSetting('Office phone', '080 1234 5678');
@@ -228,17 +228,17 @@ test('an address the team types on the Unsubscribed tab is skipped too, even if 
   assert.ok(!env.outbox.some((m) => m.to === who));
 });
 
-test('sample emails also go once to the people in Sample email also to, with their own links', () => {
+test('the sample email also goes once to the people in Sample email also to, each with their own link', () => {
   const env = fresh();
   env.setSetting('Sample email also to', 'maam@example.com, ' + OWNER);
   env.run('menuSendTest');
-  assert.deepEqual(env.outbox.map((m) => m.to), [OWNER, OWNER, 'maam@example.com', 'maam@example.com']);
-  assert.notEqual(tokenIn(env.outbox[0]), tokenIn(env.outbox[2]), 'each person gets their own links');
+  assert.deepEqual(env.outbox.map((m) => m.to), [OWNER, 'maam@example.com']);
+  assert.notEqual(tokenIn(env.outbox[0]), tokenIn(env.outbox[1]), 'each person gets their own link');
   assert.match(env.alerts.join('\n'), /went to abhi@example\.com, maam@example\.com/);
   assert.equal(env.rows('Settings').find((r) => r.Setting === 'Sample email also to').Value, '');
 
   // A Poor rating from the manager opens a test case; the alert goes to the owner, and "Is it fixed?" reaches her.
-  const t = tokenIn(env.outbox[2]);
+  const t = tokenIn(env.outbox[1]);
   env.post({ action: 'submit', t, answers: [{ code: 'TEST-1', rating: 1 }] });
   assert.equal(env.outbox[env.outbox.length - 1].to, OWNER);
   editCase(env, 'C-0001', 'Status', 'Fixed');
@@ -249,7 +249,7 @@ test('sample emails also go once to the people in Sample email also to, with the
   assert.doesNotMatch(ask.htmlBody, /Unsubscribe/, 'no Unsubscribe on an email about their own issue');
 
   env.run('menuSendTest');
-  assert.deepEqual(env.outbox.slice(-2).map((m) => m.to), [OWNER, OWNER], 'only once to the others');
+  assert.deepEqual(env.outbox.slice(-1).map((m) => m.to), [OWNER], 'only once to the others');
   assert.equal(env.errors.length, 0, env.errors.join('\n'));
 });
 
@@ -268,7 +268,7 @@ test('a fixed case asks the client, reopens on no and closes on yes', () => {
   const before = env.outbox.length;
   env.run('tick');
   const ask = env.outbox[before];
-  assert.match(ask.subject, /^\[TEST\] Is it fixed\? Your feedback on Test site A$/);
+  assert.match(ask.subject, /^\[TEST\] Is it fixed\? Your feedback on Test site 1$/);
   const cid = confirmIn(ask);
   assert.ok(env.rows('Cases')[0]['Asked client'] instanceof Date);
   env.run('tick');

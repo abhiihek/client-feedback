@@ -106,7 +106,7 @@ const SETTINGS = [
   ['Company address', '', 'Office address in small print at the bottom of client emails. Blank leaves it out.'],
   ['Test mode', true, 'While ticked, nothing is emailed to real clients: a round goes only to the dummy addresses in the Test clients tab. Untick it to go live.'],
   ['Test email', '', 'Where sample emails and test alerts go. Blank means you.'],
-  ['Sample email also to', '', 'Others who should get the two sample emails as a client would, for example your manager, comma separated. Each gets their own links, and their answers are saved as test data. Emptied after sending, so each person gets them once.'],
+  ['Sample email also to', '', 'Others who should get the sample email as a client would, for example your manager, comma separated. Each gets their own link, and their answers are saved as test data. Emptied after sending, so each person gets it once.'],
   ['Round name', '', 'Set by the menu when a round starts.'],
   ['Round status', ROUND.none, 'Not started, Sending, Paused or Closed. Set by the menu.'],
   ['Round started', '', 'Set by the menu when a round starts.'],
@@ -427,31 +427,24 @@ function menuSendTest() {
     return x.toLowerCase() !== me.toLowerCase() && all.indexOf(x) === i;
   });
   const to = [me].concat(others);
-  to.forEach(function (addr) { sendSamples_(s, addr); });
+  to.forEach(function (addr) { sendSample_(s, addr); });
   if (others.length) setSetting_('Sample email also to', '');
-  notify_('Two sample emails went to ' + to.join(', ') + ': one for a single site and one for two sites. ' +
-    (others.length ? 'Settings > Sample email also to is empty again, so they get the samples only once. ' : '') +
+  notify_('A sample email for one test site went to ' + to.join(', ') + '. ' +
+    (others.length ? 'Settings > Sample email also to is empty again, so they get it only once. ' : '') +
     'Try a Poor rating to see a case open. Sample answers and cases are marked Test.');
 }
 
-// Two sample emails to one address, each with its own links: one for a single site and one for two sites.
-function sendSamples_(s, to) {
+// One sample email to one address, with its own link, for one test site.
+function sendSample_(s, to) {
   const now = new Date();
   const units = table_(TAB.units);
   const base = {
     Round: txt_(SAMPLE_ROUND), 'FO / manager': 'Test FO', 'Client name': 'Test client', 'Client email': to,
     Phone: '', Added: now, 'Email status': 'Sent', Sent: now, Test: true,
   };
-  const one = newId_('L');
-  const two = newId_('L');
-  const rows = [
-    Object.assign({}, base, { 'Site code': 'TEST-1', Unit: 'Test site A', 'Link id': one }),
-    Object.assign({}, base, { 'Site code': 'TEST-2', Unit: 'Test site B', 'Link id': two }),
-    Object.assign({}, base, { 'Site code': 'TEST-3', Unit: 'Test site C', 'Link id': two }),
-  ];
-  rows.forEach(function (r) { append_(units, r); });
-  mail_(s, requestEmail_(s, [rows[0]], false, true), true);
-  mail_(s, requestEmail_(s, [rows[1], rows[2]], false, true), true);
+  const row = Object.assign({}, base, { 'Site code': 'TEST-1', Unit: 'Test site 1', 'Link id': newId_('L') });
+  append_(units, row);
+  mail_(s, requestEmail_(s, [row], false, true), true);
 }
 
 function menuStartRound() {

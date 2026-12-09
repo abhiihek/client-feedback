@@ -14,10 +14,16 @@ env.setSetting('Client list file', 'LIST1');
 env.setSetting('Form link', 'https://client-feedback.example.workers.dev/');
 if (process.argv[3]) env.setSetting('Signed by', process.argv[3]);
 env.run('menuSendTest');
+// A client with two sites, from a live round on the sample client list.
+env.setSetting('Test mode', false);
+env.uiAnswers.prompt = 'Preview';
+env.uiAnswers.alert = 'YES';
+env.run('menuStartRound');
+const mails = [env.outbox[0], env.outbox.find((m) => /2 sites/.test(m.subject))];
 const fs = await import('node:fs');
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch();
-for (const m of env.outbox) {
+for (const m of mails) {
   const name = /2 sites/.test(m.subject) ? 'multi' : 'single';
   const html = m.htmlBody.replace(/cid:([a-z0-9]+)/g, (_, id) => 'data:image/png;base64,' +
     Buffer.from(m.inlineImages[id].getBytes()).toString('base64'));
