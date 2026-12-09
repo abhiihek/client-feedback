@@ -1338,7 +1338,7 @@ function requestEmail_(s, rows, reminder, isTest) {
   const urgentPhone = str_(s['Urgent phone']);
   const hours = num_(s['Hours to act on a case'], 48);
   const subject = (isTest ? '[TEST] ' : '') + (reminder ? 'Reminder: ' : '') +
-    'How is our security service at ' + where + '?';
+    'How was the security service at ' + where + '?';
   const sign = signature_(s);
   const thanks = 'Thank you for your continued trust in Stalwart.';
   const nudge = 'This is a gentle reminder, in case our earlier email was missed.';
@@ -1390,7 +1390,7 @@ function requestEmail_(s, rows, reminder, isTest) {
       sign.html + copyLink_(link),
   });
   const text = dear + '\n\n' + (reminder ? nudge + '\n\n' : '') +
-    thanks + ' How is our security service at ' + (single ? units[0] : 'these sites: ' + units.join(', ')) +
+    thanks + ' How was the security service at ' + (single ? units[0] : 'these sites: ' + units.join(', ')) +
     '? Please tell us here. It takes less than a minute:\n' + link +
     '\n\n' + promise + '\n' +
     'For an urgent security issue, please ' + (urgentPhone ? 'call ' + urgentPhone + ' or report it here: ' : 'report it here: ') +

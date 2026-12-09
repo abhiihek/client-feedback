@@ -75,7 +75,8 @@ test('test emails work end to end and never reach a client', () => {
   env.run('menuSendTest');
   assert.equal(env.outbox.length, 1, 'one sample email');
   assert.equal(env.outbox[0].to, OWNER);
-  assert.equal(env.outbox[0].subject, 'How is our security service at Head Office?', 'a sample looks like a client email');
+  assert.equal(env.outbox[0].subject, 'How was the security service at Head Office?', 'a sample looks like a client email');
+  assert.match(env.outbox[0].body, /How was the security service at Head Office\? Please tell us here\./, 'plain-text version says the same');
   assert.match(env.outbox[0].htmlBody, /&amp;r=4/);
 
   const t = tokenIn(env.outbox[0]);
@@ -322,7 +323,7 @@ test('a test round goes only to the dummy addresses in the Test clients tab', ()
   assert.ok(units.every((u) => u.Test === true && u['Email status'] === 'Sent'));
   assert.deepEqual(env.outbox.map((m) => m.to).sort(), ['dummy1@example.org', 'dummy2@example.org']);
   assert.ok(env.outbox.every((m) => m.subject.startsWith('[TEST] ')));
-  assert.equal(env.outbox.find((m) => m.to === 'dummy2@example.org').subject, '[TEST] How is our security service at your 2 sites?');
+  assert.equal(env.outbox.find((m) => m.to === 'dummy2@example.org').subject, '[TEST] How was the security service at your 2 sites?');
 
   const t = tokenIn(env.outbox.find((m) => m.to === 'dummy1@example.org'));
   assert.equal(env.post({ action: 'load', t }).test, true);
@@ -342,7 +343,7 @@ test('a test round goes only to the dummy addresses in the Test clients tab', ()
   env.run('tick');
   const reminder = env.outbox[env.outbox.length - 1];
   assert.equal(reminder.to, 'dummy2@example.org');
-  assert.equal(reminder.subject, '[TEST] Reminder: How is our security service at your 2 sites?');
+  assert.equal(reminder.subject, '[TEST] Reminder: How was the security service at your 2 sites?');
 
   assert.ok(env.outbox.every((m) => !/\.example$/.test(m.to)), 'no real client address is ever used');
   assert.equal(env.errors.length, 0, env.errors.join('\n'));
@@ -382,10 +383,10 @@ test('a live round starts cleanly and sends one email per client address', () =>
   assert.deepEqual(env.outbox.map((m) => m.to).sort(),
     ['anandh.g@foxconn.example', 'arun_kumar@hive.example', 'jagadish@divyasree.example']);
   const hive = env.outbox.find((m) => m.to === 'arun_kumar@hive.example');
-  assert.equal(hive.subject, 'How is our security service at your 2 sites?');
+  assert.equal(hive.subject, 'How was the security service at your 2 sites?');
   assert.match(hive.htmlBody, /THE HIVE VR[\s\S]*THE HIVE-SILA/);
   const fox = env.outbox.find((m) => m.to === 'anandh.g@foxconn.example');
-  assert.equal(fox.subject, 'How is our security service at FOXCONN?');
+  assert.equal(fox.subject, 'How was the security service at FOXCONN?');
   assert.match(fox.body, /https:\/\/client-feedback\.example\.workers\.dev\/\?t=L[0-9a-f]{32}/);
 
   env.uiAnswers.prompt = 'Jan 2027';
@@ -421,7 +422,7 @@ test('one reminder goes only for units still unanswered', () => {
   const reminders = env.outbox.filter((m) => m.subject.startsWith('Reminder:'));
   assert.equal(reminders.length, 3);
   const hive = reminders.find((m) => m.to === 'arun_kumar@hive.example');
-  assert.equal(hive.subject, 'Reminder: how is our security service at THE HIVE-SILA?'.replace('how', 'How'));
+  assert.equal(hive.subject, 'Reminder: How was the security service at THE HIVE-SILA?');
   env.run('tick');
   assert.equal(env.outbox.filter((m) => m.subject.startsWith('Reminder:')).length, 3, 'only one reminder');
 
