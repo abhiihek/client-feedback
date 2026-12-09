@@ -5,6 +5,9 @@
  * - Passes the page's answers to the Google Apps Script web app (APPS_SCRIPT_URL),
  *   which keeps everything in the private Google Sheet and sends the emails.
  *
+ * - /dashboard is the team's short link: it forwards to the dashboard web app (DASHBOARD_URL),
+ *   which asks for the company Google sign-in and lets in only Settings > Dashboard users.
+ *
  * Clients never see a Google address, and the page works without any Google sign-in.
  */
 
@@ -15,6 +18,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api') return api(request, env, url);
+    if (url.pathname === '/dashboard' || url.pathname === '/dashboard/') return dashboard(env);
     if (url.pathname === '/health') {
       return json({ ok: true, configured: validTarget(env.APPS_SCRIPT_URL) });
     }
@@ -65,12 +69,28 @@ async function api(request, env, url) {
   return json(out);
 }
 
+/** The team's short dashboard link. A redirect, so Google's own sign-in and access check still apply. */
+function dashboard(env) {
+  const to = String(env.DASHBOARD_URL || '');
+  if (!googleApp(to)) {
+    return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  return new Response(null, {
+    status: 302,
+    headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow' },
+  });
+}
+
+/** A Google Apps Script web app address. */
+function googleApp(v) {
+  return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v) ||
+    /^https:\/\/script\.google\.com\/a\/macros\/[\w.-]+\/s\/[\w-]+\/exec$/.test(v);
+}
+
 /** Only the Apps Script web app, or a local test server while developing. */
 function validTarget(value) {
   const v = String(value || '');
-  return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(v) ||
-    /^https:\/\/script\.google\.com\/a\/macros\/[\w.-]+\/s\/[\w-]+\/exec$/.test(v) ||
-    /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(v);
+  return googleApp(v) || /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(v);
 }
 
 function json(obj, status = 200, extra = {}) {

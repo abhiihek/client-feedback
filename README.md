@@ -53,8 +53,9 @@ dashboard link that asks for your company Google sign-in.
    - Description: `Dashboard`
    - Execute as: **Me**
    - Who has access: **Anyone within** your company (Stalwart)
-   - **Deploy**, copy the URL. This is your dashboard link. Bookmark it, and paste it in the sheet's
-     **Settings** tab next to **Dashboard link**.
+   - **Deploy**, copy the URL and send it to Claude. It goes in `wrangler.jsonc` as `DASHBOARD_URL`, so the
+     short link https://client-feedback.stalwartgroup.workers.dev/dashboard opens it. Bookmark the short link,
+     and paste it in the sheet's **Settings** tab next to **Dashboard link**.
 3. In **Settings > Dashboard users**, type ma'am's and the third person's company emails, separated by commas.
    You can always open it yourself.
 
@@ -122,7 +123,7 @@ Cloudflare picks up page changes from GitHub by itself.
 | Case owner emails | Who gets new case alerts. Blank means you |
 | Escalation emails | Who hears about late cases and "not fixed" answers. Blank means the case owners |
 | Dashboard users | Who may open the dashboard besides you |
-| Dashboard link | The dashboard address, linked from alert emails |
+| Dashboard link | The short dashboard link (…workers.dev/dashboard), linked from alert emails |
 | Office phone, Urgent phone | Shown to clients. Office phone also goes under the signature |
 | Test mode | Ticked: only you and the Test clients get email |
 | Test email | Where sample emails and test alerts go. Blank means you |

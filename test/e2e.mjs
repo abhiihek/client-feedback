@@ -273,6 +273,9 @@ try {
   check(get.status === 405, 'the API takes POST only');
   const hdr = await fetch(WORKER + '/');
   check(/frame-ancestors 'none'/.test(hdr.headers.get('content-security-policy') || ''), 'the page sends its security headers');
+  const dash = await fetch(WORKER + '/dashboard', { redirect: 'manual' });
+  check(dash.status === 302 && /^https:\/\/script\.google\.com\/a\/macros\/stalwartgroup\.in\/s\/[\w-]+\/exec$/.test(dash.headers.get('location') || ''),
+    'the short dashboard link opens the dashboard');
   check(errors.length === 0, 'no errors in the browser console' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } finally {
   await browser.close();
